@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raw samples vs spectrum: what the FFT reveals</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<script src="../assets/motion.js"></script>
+</head>
+<body class="widget">
+<h2 class="sr-only">The raw sample stream from an SDR looks like a scribble; the FFT shows the stations inside it</h2>
+<canvas id="cv" role="img" aria-label="Top: where the block sits in the stream. Middle: the block's samples, a scribble. Bottom: its spectrum from 98.8 to 101.2 MHz with stations on 99.6, 100.3, 100.5 and 100.7 MHz" style="width:100%;height:330px;display:block;border-radius:8px;background:var(--scope-bg)"></canvas>
+<div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+<label for="pos" style="font-size:14px;color:var(--text-secondary);white-space:nowrap">Block position</label>
+<input id="pos" type="range" min="0" max="1" step="0.001" value="0.1" style="flex:1;min-width:0;height:36px">
+<button id="play" aria-pressed="false" style="min-height:36px;padding:4px 14px">Play</button>
+</div>
+<div id="st" style="font-size:14px;color:var(--text-secondary);margin-top:6px;min-height:42px"></div>
+<div style="font-size:13px;color:var(--text-muted);margin-top:4px">Simulation: heterodyne on 100.0 MHz, 2.4 million samples per second, blocks of 1024 samples. The scribble shows the I number of the first 120 samples of the block; the FFT uses both I and Q.</div>
+<script>
+(()=>{
+const T={stream:'6.8 ms stream; the box is the block',raw:'the block’s samples (first 120, I only)',spec:'after the FFT: power at each frequency',mhz:' MHz',weak:'weak',
+ msg:t=>'Block from '+t+' ms. The scribble is different at every position, but the peaks stay where they are. The weak station on 100.3 MHz is invisible in the scribble and clear in the spectrum.'};
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),pos=document.getElementById('pos'),pb=document.getElementById('play'),st=document.getElementById('st');
+const FF=getComputedStyle(document.body).fontFamily||'sans-serif',TAU=Math.PI*2,H=330,N=1024,FS=2.4e6,LEN=16384,SHOW=120,F0=100.0;
+const DIM=scope('dim'),GRID=scope('grid'),SIG=scope('signal'),PRB=scope('probe');
+// Stations around the heterodyne on 100.0 MHz, as offsets from it. Each wanders a little in
+// frequency, as FM stations do, so the stream never repeats.
+const SRC=[{mhz:100.5,a:0.5},{mhz:100.7,a:0.25},{mhz:99.6,a:0.15},{mhz:100.3,a:0.03,weak:true}];
+function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(TAU*v);}
+// The whole stream is made once, as I and Q; the slider only picks which block the FFT looks at.
+const I=new Float64Array(LEN),Q=new Float64Array(LEN);
+{const ph=SRC.map(()=>Math.random()*TAU),mp=SRC.map(()=>Math.random()*TAU);
+for(let n=0;n<LEN;n++){let i=0.015*gauss(),q=0.015*gauss();
+SRC.forEach((s,j)=>{const f=(s.mhz-F0)*1e6;ph[j]+=TAU*(f+3e3*Math.sin(TAU*900*n/FS+mp[j]))/FS;i+=s.a*Math.cos(ph[j]);q+=s.a*Math.sin(ph[j]);});I[n]=i;Q[n]=q;}}
+let cw=0,start=0,spec=new Float64Array(N);
+function fft(){const re=new Float64Array(N),im=new Float64Array(N);
+for(let n=0;n<N;n++){const w=0.5-0.5*Math.cos(TAU*n/(N-1));re[n]=I[start+n]*w;im[n]=Q[start+n]*w;}
+for(let i=1,j=0;i<N;i++){let b=N>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]];}}
+for(let len=2;len<=N;len<<=1){const a=-TAU/len;for(let i=0;i<N;i+=len)for(let k=0;k<len/2;k++){const c=Math.cos(a*k),s=Math.sin(a*k),p=i+k,q=p+len/2,tr=re[q]*c-im[q]*s,ti=re[q]*s+im[q]*c;re[q]=re[p]-tr;im[q]=im[p]-ti;re[p]+=tr;im[p]+=ti;}}
+// Reorder so the lowest frequency (98.8 MHz) comes first.
+for(let k=0;k<N;k++){const j=(k+N/2)%N;spec[k]=10*Math.log10((re[j]*re[j]+im[j]*im[j])/(N*N/4)+1e-12);}}
+function fit(){const w=Math.round(cv.clientWidth)||360,d=window.devicePixelRatio||1;cw=w;cv.width=Math.round(w*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw();}
+function draw(){if(!cw)return;const pad=10;ctx.fillStyle=scope('bg');ctx.fillRect(0,0,cw,H);ctx.font='13px '+FF;
+// where the block sits in the whole stream
+const X=n=>pad+n/LEN*(cw-2*pad);ctx.fillStyle='rgba(255,255,255,0.08)';ctx.fillRect(pad,8,cw-2*pad,8);
+ctx.strokeStyle=PRB;ctx.lineWidth=1.5;ctx.strokeRect(X(start),6,Math.max(4,X(start+N)-X(start)),12);ctx.lineWidth=1;
+ctx.fillStyle=DIM;ctx.textAlign='left';ctx.fillText(T.stream,pad,34);
+// raw samples of the block
+const top=44,th=96,yc=top+th/2,xs=n=>pad+n*(cw-2*pad)/(SHOW-1);
+ctx.strokeStyle=GRID;ctx.beginPath();ctx.moveTo(pad,yc+.5);ctx.lineTo(cw-pad,yc+.5);ctx.stroke();
+ctx.strokeStyle=SIG;ctx.lineWidth=1.2;ctx.beginPath();for(let n=0;n<SHOW;n++){const y=yc-I[start+n]*th/2.2;n?ctx.lineTo(xs(n),y):ctx.moveTo(xs(n),y);}ctx.stroke();ctx.lineWidth=1;
+ctx.fillStyle=DIM;ctx.fillText(T.raw,pad,top+th+14);
+// spectrum of the block, 98.8 to 101.2 MHz
+const sy=top+th+52,sh=H-sy-24,xf=m=>pad+(m-(F0-1.2))/2.4*(cw-2*pad),yd=v=>sy+sh-Math.max(0,Math.min(1,(v+60)/60))*sh;
+ctx.fillText(T.spec,pad,sy-10);
+ctx.strokeStyle=GRID;for(const m of [99.0,99.5,100.0,100.5,101.0]){ctx.beginPath();ctx.moveTo(xf(m)+.5,sy);ctx.lineTo(xf(m)+.5,sy+sh);ctx.stroke();ctx.fillStyle=DIM;ctx.textAlign='center';ctx.fillText(m.toFixed(1)+(m===101.0?T.mhz:''),Math.min(cw-pad-24,xf(m)),H-6);}
+ctx.beginPath();for(let k=0;k<N;k++){const Xs=xf(F0-1.2+2.4*k/N),Y=yd(spec[k]);k?ctx.lineTo(Xs,Y):ctx.moveTo(Xs,Y);}ctx.strokeStyle=SIG;ctx.lineWidth=1.3;ctx.stroke();ctx.lineWidth=1;
+ctx.lineTo(xf(F0+1.2),sy+sh);ctx.lineTo(xf(F0-1.2),sy+sh);ctx.closePath();ctx.fillStyle='rgba(143,211,255,0.12)';ctx.fill();
+// labels on the peaks; 100.5 and 100.7 sit close, so they lean apart
+ctx.fillStyle=PRB;for(const s of SRC){const k=Math.round((s.mhz-F0+1.2)/2.4*N);let m=-99;for(let j=k-4;j<=k+4;j++)m=Math.max(m,spec[j]);
+const lab=s.weak?T.weak:s.mhz.toFixed(1);ctx.textAlign=s.mhz===100.5?'right':s.mhz===100.7?'left':'center';
+ctx.fillText(lab,xf(s.mhz)+(s.mhz===100.5?-4:s.mhz===100.7?4:0),Math.max(sy+12,yd(m)-(s.weak?6:2)));}}
+function update(){start=Math.round(+pos.value*(LEN-N));fft();draw();st.textContent=T.msg((start/FS*1e3).toFixed(2));}
+pos.addEventListener('input',update);
+let raf=0;function tick(){pos.value=(+pos.value+0.004)%1;update();raf=requestAnimationFrame(tick);}
+pb.addEventListener('click',()=>{const on=pb.getAttribute('aria-pressed')!=='true';pb.setAttribute('aria-pressed',on);pb.textContent=on?'Stop':'Play';pb.style.background=on?'var(--bg-accent)':'';if(on)tick();else cancelAnimationFrame(raf);});
+update();new ResizeObserver(fit).observe(cv);
+})();
+</script>
+<script src="../assets/widget.js"></script>
+</body>
+</html>

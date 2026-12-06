@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The mixer, one moment at a time</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<script src="../assets/motion.js"></script>
+<style>
+  .seg { display: flex; gap: 6px; margin: 0 0 10px; }
+  .seg button { flex: 1; min-width: 0; padding: 6px 4px; line-height: 1.25; }
+  .seg button small { display: block; font-size:13px; color: var(--text-secondary); }
+  .seg button[aria-pressed="true"] { background: var(--bg-accent); border-color: var(--border-accent); }
+  table.steps { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  table.steps th { font-weight: 400; font-size: 13px; color: var(--text-secondary); text-align: right; padding: 4px 6px; border-bottom: 0.5px solid var(--border-strong); }
+  table.steps td { text-align: right; padding: 4px 6px; border-bottom: 0.5px solid var(--border); }
+  table.steps th:first-child, table.steps td:first-child { text-align: left; color: var(--text-secondary); }
+  table.steps .pos { color: var(--text-success); }
+  table.steps .neg { color: var(--text-danger); }
+  table.steps tr.now td { background: var(--bg-warning); }
+  table.steps tr.todo td { color: var(--text-muted); }
+</style>
+</head>
+<body class="widget">
+<h2 class="sr-only">The mixer, one moment at a time: the station's value, the heterodyne's command, the output and the running sum</h2>
+<div class="seg" id="seg" role="group" aria-label="How far the station has run ahead of the heterodyne">
+<button type="button" data-s="0" aria-pressed="true">in step<small>0 µs</small></button>
+<button type="button" data-s="1" aria-pressed="false">¼ swing<small>0.5 µs</small></button>
+<button type="button" data-s="2" aria-pressed="false">opposite<small>1 µs</small></button>
+</div>
+<canvas id="cv" role="img" aria-label="The station's wave with eight marked moments, and under it the heterodyne's commands: pass or flip" style="width:100%;height:150px;display:block;border-radius:8px;background:var(--scope-bg)"></canvas>
+<table class="steps">
+<thead><tr><th>#</th><th>station</th><th>heterodyne</th><th>output</th><th>running sum</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+<label for="ks" style="font-size:14px;color:var(--text-secondary);white-space:nowrap">Moments</label>
+<input id="ks" type="range" min="0" max="8" step="1" value="0" style="flex:1;min-width:0;height:36px">
+<span id="kv" style="font-size:14px;font-weight:500;min-width:52px;text-align:right">0 of 8</span>
+</div>
+<div id="st" style="font-size:14px;color:var(--text-secondary);margin-top:8px;min-height:63px"></div>
+<div style="font-size:13px;color:var(--text-muted);margin-top:4px">Simulation: a station on 100.5 MHz and the heterodyne on 100.0 MHz, read at 8 moments during two heterodyne swings, 20 nanoseconds. 0.7 is the height of the wave an eighth of a swing away from its top.</div>
+<script>
+(()=>{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),rowsEl=document.getElementById('rows'),ks=document.getElementById('ks'),kv=document.getElementById('kv'),st=document.getElementById('st');
+const segBtns=[...document.querySelectorAll('#seg button')];
+const FF=getComputedStyle(document.body).fontFamily||'sans-serif',TAU=Math.PI*2,H=150,N=8;
+const SIG=scope('signal'),PRB=scope('probe'),GRID=scope('grid'),POS=scope('pos'),NEG=scope('neg');
+const SHIFT=[0,90,180];
+const CMD=['pass','pass','flip','flip','pass','pass','flip','flip'];
+// The 8 moments sit at heterodyne phases -45, 45, 135, ... degrees: two per half swing.
+const PH=[...Array(N)].map((_,i)=>-45+90*i);
+let shift=0,k=0,cw=0;
+const val=i=>(Math.cos((PH[i]+SHIFT[shift])*Math.PI/180)>0?0.7:-0.7);
+const out=i=>CMD[i]==='pass'?val(i):-val(i);
+const fmt=v=>Math.abs(v)<0.05?'0.0':(v>0?'+':'−')+Math.abs(v).toFixed(1);
+const sumTo=n=>{let s=0;for(let i=0;i<n;i++)s+=out(i);return s;};
+function fit(){const w=Math.round(cv.clientWidth)||360,d=window.devicePixelRatio||1;cw=w;cv.width=Math.round(w*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw();}
+function draw(){if(!cw)return;const L=12,R=cw-12,X=ph=>L+(ph+90)/720*(R-L),yc=52,a=30,sy=104,sh=28;
+ctx.fillStyle=scope('bg');ctx.fillRect(0,0,cw,H);ctx.font='13px '+FF;
+ctx.textAlign='left';ctx.fillStyle=SIG;ctx.fillText('station',L,16);
+ctx.strokeStyle=GRID;ctx.beginPath();ctx.moveTo(L,yc+.5);ctx.lineTo(R,yc+.5);ctx.stroke();
+ctx.strokeStyle=SIG;ctx.lineWidth=2;ctx.beginPath();
+for(let i=0;i<=400;i++){const ph=-90+720*i/400,y=yc-a*Math.cos((ph+SHIFT[shift])*Math.PI/180);i?ctx.lineTo(X(ph),y):ctx.moveTo(X(ph),y);}
+ctx.stroke();ctx.lineWidth=1;
+// heterodyne commands: one block per half swing
+for(let h=0;h<4;h++){const x0=X(-90+180*h),x1=X(90+180*h),pass=h%2===0;
+ctx.fillStyle=pass?'rgba(95,212,122,0.22)':'rgba(240,128,128,0.22)';ctx.fillRect(x0+1,sy,x1-x0-2,sh);
+ctx.fillStyle=pass?POS:NEG;ctx.textAlign='center';ctx.fillText(pass?'pass':'flip',(x0+x1)/2,sy+18);}
+ctx.textAlign='left';ctx.fillStyle=PRB;ctx.fillText('heterodyne',L,sy-6);
+// moments: done ones solid, the current one large and yellow, the rest faint
+for(let i=0;i<N;i++){const x=X(PH[i]),y=yc-a*Math.cos((PH[i]+SHIFT[shift])*Math.PI/180);
+const cur=i===k-1;ctx.beginPath();ctx.arc(x,y,cur?6:4,0,TAU);ctx.fillStyle=cur?PRB:i<k?SIG:'rgba(143,211,255,0.3)';ctx.fill();
+if(cur){ctx.strokeStyle=PRB;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(x+.5,y+8);ctx.lineTo(x+.5,sy);ctx.stroke();ctx.setLineDash([]);}}
+}
+function table(){let h='';for(let i=0;i<N;i++){
+if(i<k){const v=val(i),o=out(i);h+='<tr'+(i===k-1?' class="now"':'')+'><td>'+(i+1)+'</td><td class="'+(v>0?'pos':'neg')+'">'+fmt(v)+'</td><td class="'+(CMD[i]==='pass'?'pos':'neg')+'">'+CMD[i]+'</td><td class="'+(o>0?'pos':'neg')+'">'+fmt(o)+'</td><td>'+fmt(sumTo(i+1))+'</td></tr>';}
+else h+='<tr class="todo"><td>'+(i+1)+'</td><td>…</td><td>…</td><td>…</td><td>…</td></tr>';}
+rowsEl.innerHTML=h;}
+function text(){let s;
+if(k===0)s='Move the slider to the right. Each step reads the station at one moment, does what the heterodyne says, and adds the output to the running sum.';
+else if(k<N){const i=k-1,v=val(i),o=out(i);s='Moment '+k+': the station is '+fmt(v)+', the heterodyne says '+CMD[i]+(CMD[i]==='flip'?', so the sign swaps: ':', so it goes through as it is: ')+fmt(o)+'. Running sum: '+fmt(sumTo(k))+'.';}
+else s=shift===0?'All 8 moments done. Every minus landed on a flip and became a plus. The sum is +5.6, the biggest it can be.'
+:shift===1?'All 8 moments done. Each plus was followed by a minus, so the sum is 0.'
+:'All 8 moments done. Every plus landed on a flip and became a minus. The sum is −5.6.';
+st.textContent=s;}
+function update(){segBtns.forEach((b,j)=>b.setAttribute('aria-pressed',j===shift));kv.textContent=k+' of '+N;draw();table();text();}
+segBtns.forEach((b,j)=>b.addEventListener('click',()=>{shift=j;update();}));
+ks.addEventListener('input',()=>{k=+ks.value;update();});
+new ResizeObserver(fit).observe(cv);update();
+})();
+</script>
+<script src="../assets/widget.js"></script>
+</body>
+</html>

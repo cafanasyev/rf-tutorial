@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One bin, sample by sample: NCO, mixer and sum</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<script src="../assets/motion.js"></script>
+<style>
+  .pick { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+  .pick > span { font-size: 14px; color: var(--text-secondary); }
+  .seg { display: flex; gap: 6px; flex: 1; min-width: 0; }
+  .seg button { flex: 1; min-width: 0; padding: 6px 4px; line-height: 1.25; }
+  .seg button small { display: block; font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+  .seg button[aria-pressed="true"] { background: var(--bg-accent); border-color: var(--border-accent); }
+  table.steps { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  table.steps th, table.steps td { text-align: right; padding: 4px 5px; border-bottom: 0.5px solid var(--border); white-space: nowrap; }
+  table.steps thead th { font-weight: 400; font-size: 13px; color: var(--text-secondary); border-bottom-color: var(--border-strong); }
+  table.steps thead th:first-child, table.steps tbody th { text-align: left; font-weight: 400; color: var(--text-secondary); }
+  table.steps tr.split th, table.steps tr.split td { border-top: 0.5px solid var(--border-strong); }
+  table.steps .pos { color: var(--text-success); }
+  table.steps .neg { color: var(--text-danger); }
+  table.steps .now { background: var(--bg-warning); }
+  table.steps .todo { color: var(--text-muted); }
+  table.steps .total { font-weight: 500; }
+  /* Room for the longest explanation, so the page below does not jump: 4 lines on a phone, 2 when wide. */
+  #st { min-height: 96px; }
+  @media (min-width: 600px) { #st { min-height: 48px; } }
+</style>
+</head>
+<body class="widget">
+<h2 class="sr-only">One FFT bin, sample by sample: each sample of A + B is multiplied by the NCO and the product is added to the sum; the rows A × NCO and B × NCO split every product into the parts from stations A and B</h2>
+<div class="pick">
+<span id="nco">NCO</span>
+<div class="seg" id="seg" role="group" aria-labelledby="nco">
+<button type="button" aria-pressed="true">at A<small>+1 −1 +1 −1</small></button>
+<button type="button" aria-pressed="false">at B<small>+1 +1 −1 −1</small></button>
+<button type="button" aria-pressed="false">at B, ¼ shift<small>−1 +1 +1 −1</small></button>
+</div>
+</div>
+<canvas id="cv" role="img" aria-label="Four samples of station A, station B, their sum A + B, and the NCO; the current sample is highlighted" style="width:100%;height:266px;display:block;border-radius:8px;background:var(--scope-bg)"></canvas>
+<table class="steps">
+<thead><tr><th>sample</th><th>1</th><th>2</th><th>3</th><th>4</th><th>sum</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+<label for="ks" style="font-size:14px;color:var(--text-secondary);white-space:nowrap">Samples</label>
+<input id="ks" type="range" min="0" max="4" step="1" value="0" style="flex:1;min-width:0;height:36px">
+<span id="kv" style="font-size:14px;font-weight:500;min-width:52px;text-align:right">0 of 4</span>
+</div>
+<div id="st" style="font-size:14px;color:var(--text-secondary);margin-top:8px"></div>
+<div style="font-size:13px;color:var(--text-muted);margin-top:4px">Simulation: the 4-sample example from the text, at 2.4 million samples per second. Station A is on 101.2 MHz and station B on 100.6 MHz; the heterodyne is on 100.0 MHz. The SDR sends only their sum, the row A + B, and the software sees only that row.</div>
+<script>
+(()=>{
+const T={of:' of ',a:'station A',b:'station B',
+ start:'Move the slider to the right. Each step multiplies one sample of A + B by the NCO and adds the product to the sum.',
+ step:(k,ab,c,p,a,pa,b,pb,s)=>'Sample '+k+': (A + B) × NCO = '+ab+' × '+c+' = '+p+'. From A: '+a+' × '+c+' = '+pa+'. From B: '+b+' × '+c+' = '+pb+'. Sum so far: '+s+'.',
+ done:['All 4 samples done. Sum +4: +4 from A and 0 from B. A pushes in step with the NCO: all its products are +1. B pushes with the motion, then against it: its pluses and minuses cancel.',
+  'All 4 samples done. Sum +2: 0 from A and +2 from B. Now B pushes in step and its products build up, and the pluses and minuses of A cancel.',
+  'All 4 samples done. Sum 0, and 0 from B too, although the NCO is at B’s frequency. Shifted by a quarter swing, B pushes against the motion, then with it. This is the flaw.']};
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),rowsEl=document.getElementById('rows'),ks=document.getElementById('ks'),kv=document.getElementById('kv'),st=document.getElementById('st');
+const segBtns=[...document.querySelectorAll('#seg button')],heads=[...document.querySelectorAll('thead th')];
+const FF=getComputedStyle(document.body).fontFamily||'sans-serif',TAU=Math.PI*2,H=266,N=4;
+const DIM=scope('dim'),GRID=scope('grid'),SIG=scope('signal'),PRB=scope('probe');
+// The example from the text: station A on 101.2 MHz, and station B on 100.6 MHz, half as far from
+// the heterodyne (100.0 MHz) and half as strong. The NCO is at A's frequency, at B's frequency,
+// or at B's frequency a quarter swing later.
+const A=[1,-1,1,-1],B=[0.5,0.5,-0.5,-0.5],AB=A.map((v,n)=>v+B[n]);
+const NCO=[[1,-1,1,-1],[1,1,-1,-1],[-1,1,1,-1]];
+let mode=0,k=0,cw=0;
+const fmt=v=>Math.abs(v)<1e-9?'0':(v>0?'+':'−')+(Number.isInteger(Math.abs(v))?Math.abs(v):Math.abs(v).toFixed(1));
+const par=v=>v<0?'('+fmt(v)+')':fmt(v);
+const times=(x,c)=>x.map((v,n)=>v*c[n]);
+const total=x=>x.slice(0,k).reduce((s,v)=>s+v,0);
+function fit(){const w=Math.round(cv.clientWidth)||360,d=window.devicePixelRatio||1;cw=w;cv.width=Math.round(w*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw();}
+function draw(){if(!cw)return;const L=88,R=cw-12,step=(R-L)/N,X=n=>L+(n+0.5)*step,SC=18;
+ctx.fillStyle=scope('bg');ctx.fillRect(0,0,cw,H);ctx.font='13px '+FF;
+// the current sample
+if(k>0){ctx.globalAlpha=0.16;ctx.fillStyle=PRB;ctx.fillRect(X(k-1)-step/2+4,4,step-8,H-8);ctx.globalAlpha=1;}
+ctx.textAlign='center';ctx.fillStyle=DIM;for(let n=0;n<N;n++)ctx.fillText(String(n+1),X(n),20);
+// A and B are dim: the software never sees them apart, only their sum A + B.
+[[T.a,A,DIM],[T.b,B,DIM],['A + B',AB,SIG],['NCO',NCO[mode],PRB]].forEach(([name,vals,col],r)=>{const y=64+r*58;
+ctx.strokeStyle=GRID;ctx.beginPath();ctx.moveTo(L-6,y+.5);ctx.lineTo(R,y+.5);ctx.stroke();
+ctx.textAlign='left';ctx.fillStyle=col;ctx.fillText(name,10,y+5);
+ctx.strokeStyle=col;ctx.lineWidth=2;
+vals.forEach((v,n)=>{const x=X(n),yy=y-v*SC;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,yy);ctx.stroke();ctx.beginPath();ctx.arc(x,yy,4,0,TAU);ctx.fill();});
+ctx.lineWidth=1;});}
+function table(){const c=NCO[mode];
+const rows=[[T.a,A,0],[T.b,B,0],['A + B',AB,0],['NCO',c,0],['(A + B) × NCO',times(AB,c),1],['A × NCO',times(A,c),1],['B × NCO',times(B,c),1]];
+let h='';
+rows.forEach(([name,vals,product],r)=>{
+h+='<tr'+(r===4?' class="split"':'')+'><th scope="row">'+name+'</th>';
+vals.forEach((v,n)=>{const shown=!product||n<k,cls=((n===k-1?'now ':'')+(shown?(v>0?'pos':v<0?'neg':''):'todo')).trim();
+h+='<td'+(cls?' class="'+cls+'"':'')+'>'+(shown?fmt(v):'…')+'</td>';});
+h+='<td class="total">'+(product?(k?fmt(total(vals)):'…'):'')+'</td></tr>';});
+rowsEl.innerHTML=h;
+heads.forEach((th,j)=>th.classList.toggle('now',k>0&&j===k));}
+function text(){const c=NCO[mode],n=k-1;
+st.textContent=k===0?T.start:k<N?T.step(k,fmt(AB[n]),par(c[n]),fmt(AB[n]*c[n]),fmt(A[n]),fmt(A[n]*c[n]),fmt(B[n]),fmt(B[n]*c[n]),fmt(total(times(AB,c)))):T.done[mode];}
+function update(){segBtns.forEach((b,j)=>b.setAttribute('aria-pressed',j===mode));kv.textContent=k+T.of+N;draw();table();text();}
+segBtns.forEach((b,j)=>b.addEventListener('click',()=>{mode=j;update();}));
+ks.addEventListener('input',()=>{k=+ks.value;update();});
+new ResizeObserver(fit).observe(cv);update();
+})();
+</script>
+<script src="../assets/widget.js"></script>
+</body>
+</html>

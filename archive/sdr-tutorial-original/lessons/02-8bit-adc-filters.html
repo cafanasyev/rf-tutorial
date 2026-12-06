@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. An 8-bit ADC: can the antenna and filters help?</title>
+<link rel="stylesheet" href="../assets/theme.css">
+</head>
+<body>
+<main class="page">
+<nav class="nav"><a href="01-sdr-basics.html">← 1. SDR basics</a><a href="03-direction-finding.html">Next: direction finding →</a></nav>
+
+<h1>2. An 8-bit ADC: can the antenna and filters help?</h1>
+<p class="lede">Yes, and it often helps more than buying a better SDR.</p>
+
+<p>With 8 bits, the strongest and weakest signals reaching the ADC at the same time can differ by only about 48 dB. You can't add bits, but you can control what reaches the ADC.</p>
+
+<h2>What helps</h2>
+<ul>
+<li><strong>Filters help the most.</strong> The strongest signal that gets in decides how high you can set the gain, even if it's outside your view window. A band-pass filter for your band, or a notch filter for one strong source, removes that signal. Typical strong sources are FM broadcast, a cell tower or your own radio. Without it you can raise the gain, and weak signals rise above the 8-bit noise floor.</li>
+<li><strong>The antenna acts as a filter too.</strong> An antenna tuned to your band picks up little outside it. A directional antenna (Yagi, patch) favors the direction you point it and weakens strong signals from other directions. A big wideband antenna does the opposite: it pulls in everything.</li>
+<li><strong>Location matters.</strong> Keep the antenna away from transmitters and from your own laptop, chargers and USB hubs.</li>
+<li><strong>Order matters:</strong> antenna → filter → LNA → SDR. An LNA makes the receiver more sensitive, but it doesn't widen the range. Near strong signals, an LNA placed before the filter just overloads the receiver sooner.</li>
+<li><strong>Software helps only with the floor.</strong> A narrower window or a bigger FFT lowers the noise floor for narrow signals, which works like extra bits. It can't undo clipping, because clipping happens before any processing.</li>
+</ul>
+
+<p><strong>Sign you need a filter:</strong> when you raise the gain, the whole noise floor jumps or junk signals appear everywhere.</p>
+<p><strong>What filters can't fix:</strong> a strong and a weak signal close together in the same band. No practical filter can separate them, so both reach the ADC. That is the case where more bits really pay off.</p>
+<p>Try it in the <a href="../widgets/adc-bits-gain.html">ADC bits and gain simulator</a> from lesson 1: a filter is what lets you move the gain slider up without hitting the ceiling.</p>
+
+<nav class="nav" style="margin-top:40px"><a href="01-sdr-basics.html">← 1. SDR basics</a><a href="03-direction-finding.html">Next: direction finding →</a></nav>
+</main>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Direction finding: same frequency, different directions</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<script src="../assets/embed.js"></script>
+</head>
+<body>
+<main class="page">
+<nav class="nav"><a href="02-8bit-adc-filters.html">← 2. 8-bit ADC and filters</a><a href="04-hardware-comparison.html">Next: hardware comparison →</a></nav>
+
+<h1>3. Direction finding: same frequency, different directions</h1>
+<p class="lede">How some direction finders tell apart two transmitters on the same frequency when they come from different directions.</p>
+
+<h2>The core idea</h2>
+<p>One antenna can't do it. Two signals on the same frequency add up into one waveform, and nothing in that waveform says where each part came from.</p>
+<p>An array of antennas can. A wave arriving from the left reaches the left antenna slightly earlier than the right one, so each antenna sees it at a slightly different phase. Every direction creates its own pattern of phase shifts across the array, like a fingerprint. Two transmitters in different directions arrive as the sum of two different fingerprints. Math can split that sum back into two, like solving two equations with two unknowns. Your ears do a rough version of this with two "antennas".</p>
+<p>One hard requirement: all antennas must run on one shared clock and be phase-calibrated. Separate SDRs without a shared clock give useless phase readings.</p>
+<p>The simulator below sends two transmitters on the same frequency into an array. Start with beamforming and 4 antennas. Then add antennas, switch to MUSIC, and finally make B a reflection.</p>
+
+<div class="widget-frame">
+<iframe class="widget" src="../widgets/direction-finding.html" title="Direction finding simulator" loading="lazy"></iframe>
+<div class="open-link"><a href="../widgets/direction-finding.html" target="_blank">Open on its own</a></div>
+</div>
+
+<h2>What the simulator shows</h2>
+<ul>
+<li><strong>Beamforming</strong> sweeps a "spotlight" across all directions. Two signals show up as two peaks only if they are further apart than the beam width. For a straight array with half-wave spacing, the beam width is about 100° divided by the number of antennas. A bigger array gives a sharper beam, just as a bigger FFT gives finer frequency detail.</li>
+<li><strong>MUSIC</strong> (also ESPRIT and Capon) splits the array data into a "signal part" and a "noise part". Then it finds the directions that fit the signal part exactly. It resolves much closer signals, but it has limits:
+  <ul>
+  <li>With N antennas it handles at most N−1 same-frequency signals.</li>
+  <li>It needs good calibration.</li>
+  <li>A reflection can break it, especially with few antennas.</li>
+  </ul>
+</li>
+</ul>
+
+<h2>The classic methods</h2>
+<ul>
+<li><strong>Amplitude</strong> (rotating directional antenna): one beam. It separates two signals only if the beam is narrower than the angle between them. Otherwise you get one blended bearing, pulled toward the stronger signal.</li>
+<li><strong>Watson-Watt (Adcock), pseudo-Doppler, simple two-antenna interferometer:</strong> these give one bearing at a time. Two signals on the same frequency produce one wrong bearing. They're cheap and fast, and common in handheld and vehicle direction finders.</li>
+<li><strong>Correlative interferometry:</strong> compares measured phases with a calibrated table. It's very accurate, but mostly built for one signal per frequency channel. KrakenSDR relies on this technique, which its phase-coherent channels make possible.</li>
+<li><strong>TDOA:</strong> receivers kilometers apart, synced by GPS, compare their recordings of the same signal. Each transmitter shows up as its own peak at a different time delay, so same-frequency transmitters in different places separate. Timing precision is about 1 ÷ bandwidth. So it works well on wide digital signals and poorly on 12.5 kHz voice. It gives a position, not just a bearing.</li>
+</ul>
+
+<p><strong>What real systems do first:</strong> they split by time and frequency before finding direction. They run an FFT and find the direction separately in each small time-frequency cell. Two "same-frequency" transmitters often aren't on the air at the exact same moment (short bursts, frequency hopping). Then each cell holds one signal, and even a simple method works.</p>
+
+<h2>Gotchas</h2>
+<ul>
+<li><strong>Reflections</strong> are the main enemy. A reflection is an exact copy of the signal coming from another direction, so it creates fake bearings, as you saw. Mount antennas high and in the clear.</li>
+<li><strong>Array size grows with wavelength.</strong> At VHF (2 m wavelength) a useful array is meters wide. At 2.4 GHz it fits in your hand.</li>
+<li><strong>A straight-line array can't tell front from back.</strong> A circular array covers all 360°.</li>
+</ul>
+
+<div class="sources">
+<p>Sources:</p>
+<ul>
+<li><a href="https://crowdsupply.com/krakenrf/krakensdr">KrakenSDR on Crowd Supply</a> (coherent channels, correlative interferometry)</li>
+</ul>
+</div>
+
+<nav class="nav" style="margin-top:32px"><a href="02-8bit-adc-filters.html">← 2. 8-bit ADC and filters</a><a href="04-hardware-comparison.html">Next: hardware comparison →</a></nav>
+</main>
+</body>
+</html>

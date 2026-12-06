@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One sample, taken apart</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<script src="../assets/motion.js"></script>
+<style>
+  .parts { margin-top: 10px; display: grid; gap: 6px; }
+  .part { display: grid; grid-template-columns: 6.6em 1fr 3.6em; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 10px; min-height: 40px; font-variant-numeric: tabular-nums; }
+  .part[aria-pressed="false"] { opacity: 0.45; }
+  .part[aria-pressed="false"] .name { text-decoration: line-through; }
+  .part .val, .total .val { text-align: right; font-weight: 500; }
+  .track { position: relative; height: 12px; border-radius: 6px; background: var(--border); }
+  .track i { position: absolute; top: 0; bottom: 0; border-radius: 6px; }
+  .track b { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--border-strong); }
+  .total { display: grid; grid-template-columns: 6.6em 1fr 3.6em; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius); background: var(--bg-warning); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .total .name { font-weight: 500; }
+</style>
+</head>
+<body class="widget">
+<h2 class="sr-only">One number from the SDR is the sum of every station and the noise at that moment</h2>
+<canvas id="cv" role="img" aria-label="The stream of numbers the SDR outputs, one dot per sample, with the chosen sample marked" style="width:100%;height:150px;display:block;border-radius:8px;background:var(--scope-bg)"></canvas>
+<div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+<label for="ns" style="font-size:14px;color:var(--text-secondary);white-space:nowrap">Sample</label>
+<input id="ns" type="range" min="0" max="47" step="1" value="1" style="flex:1;min-width:0;height:36px">
+<span id="nv" style="font-size:14px;font-weight:500;min-width:84px;text-align:right"></span>
+</div>
+<div class="parts" id="parts"></div>
+<div id="st" style="font-size:14px;color:var(--text-secondary);margin-top:8px;min-height:63px"></div>
+<div style="font-size:13px;color:var(--text-muted);margin-top:4px">Simulation: heterodyne on 100.0 MHz, 2.4 million samples per second, one sample every 0.417 µs. Only the I number of each pair is shown; Q is built the same way. Tap a row to switch that station off.</div>
+<script>
+(()=>{
+const T={station:'station on ',mhz:' MHz',noise:'noise',sum:'SDR outputs',us:' µs',
+ all:(n,t,s)=>'Sample '+n+', '+t+': three stations and the noise add up to '+s+'. Only '+s+' leaves the SDR; the four parts are not recorded anywhere.',
+ some:(n,t,s,off)=>'Sample '+n+', '+t+': with '+off+' switched off, the sum is '+s+'. Every dot above has moved, and nothing in the numbers says which station is missing.',
+ and:' and ',stream:'what the SDR outputs, one dot per sample'};
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),ns=document.getElementById('ns'),nv=document.getElementById('nv'),partsEl=document.getElementById('parts'),st=document.getElementById('st');
+const FF=getComputedStyle(document.body).fontFamily||'sans-serif',TAU=Math.PI*2,H=150,FS=2.4e6,LEN=48;
+const SIG=scope('signal'),PRB=scope('probe'),GRID=scope('grid'),DIM=scope('dim');
+// Three FM stations around the heterodyne on 100.0 MHz. Phases are chosen so that moment 1
+// gives exactly the numbers in the lesson: +0.20, -0.09, +0.05 and noise -0.02, total +0.14.
+const SRC=[{mhz:'100.5',f:0.5e6,a:0.5,at1:0.20,col:'#8fd3ff'},{mhz:'100.7',f:0.7e6,a:0.25,at1:-0.09,col:'#c3a6ff'},{mhz:'99.6',f:-0.4e6,a:0.15,at1:0.05,col:'#5fd47a'}];
+SRC.forEach(s=>{s.ph=Math.acos(s.at1/s.a)-TAU*s.f/FS;s.on=true;});
+// Noise: a fixed pseudo-random sequence, so the numbers are the same on every visit.
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+const NOISE=[...Array(LEN)].map(()=>{const u=rnd()||1e-9,v=rnd();return 0.04*Math.sqrt(-2*Math.log(u))*Math.cos(TAU*v);});NOISE[1]=-0.02;
+let noiseOn=true,cw=0;
+const part=(s,n)=>s.on?s.a*Math.cos(TAU*s.f*n/FS+s.ph):0;
+const total=n=>SRC.reduce((a,s)=>a+part(s,n),0)+(noiseOn?NOISE[n]:0);
+const r2=v=>Math.round(v*100)/100;
+const fmt=v=>{const x=r2(v);return x===0?'0.00':(x>0?'+':'−')+Math.abs(x).toFixed(2);};
+const us=n=>(n/FS*1e6).toFixed(2)+T.us;
+// Rows: one button per station plus noise (tap to switch off), then the total.
+const rows=[...SRC.map((s,i)=>({name:s.mhz+T.mhz,full:T.station+s.mhz+T.mhz,col:s.col,get:n=>part(s,n),btn:true,toggle:()=>{s.on=!s.on;return s.on;}})),
+ {name:T.noise,full:T.noise,col:'#a3a3a3',get:n=>noiseOn?NOISE[n]:0,btn:true,toggle:()=>{noiseOn=!noiseOn;return noiseOn;}}];
+rows.forEach(r=>{const b=document.createElement('button');b.type='button';b.className='part';b.setAttribute('aria-pressed','true');
+ b.innerHTML='<span class="name"></span><span class="track"><b></b><i></i></span><span class="val"></span>';b.querySelector('.name').textContent=r.name;
+ b.addEventListener('click',()=>{b.setAttribute('aria-pressed',String(r.toggle()));update();});partsEl.appendChild(b);r.el=b;});
+const tot=document.createElement('div');tot.className='total';tot.innerHTML='<span class="name"></span><span class="track"><b></b><i></i></span><span class="val"></span>';
+tot.querySelector('.name').textContent=T.sum;partsEl.appendChild(tot);
+function bar(el,v,col){const i=el.querySelector('i'),w=Math.min(1,Math.abs(v)/0.6)*50;i.style.background=col;i.style.width=w+'%';i.style.left=(v>=0?50:50-w)+'%';el.querySelector('.val').textContent=fmt(v);}
+function fit(){const w=Math.round(cv.clientWidth)||360,d=window.devicePixelRatio||1;cw=w;cv.width=Math.round(w*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw();}
+function draw(){if(!cw)return;const L=12,R=cw-12,yc=82,a=56,X=n=>L+n/(LEN-1)*(R-L),n0=+ns.value;
+ctx.fillStyle=scope('bg');ctx.fillRect(0,0,cw,H);ctx.font='13px '+FF;ctx.textAlign='left';ctx.fillStyle=DIM;ctx.fillText(T.stream,L,16);
+ctx.strokeStyle=GRID;ctx.beginPath();ctx.moveTo(L,yc+.5);ctx.lineTo(R,yc+.5);ctx.stroke();
+ctx.strokeStyle='rgba(143,211,255,0.45)';ctx.beginPath();for(let n=0;n<LEN;n++){const y=yc-a*total(n);n?ctx.lineTo(X(n),y):ctx.moveTo(X(n),y);}ctx.stroke();
+for(let n=0;n<LEN;n++){ctx.beginPath();ctx.arc(X(n),yc-a*total(n),2.5,0,TAU);ctx.fillStyle=SIG;ctx.fill();}
+const x=X(n0),y=yc-a*total(n0);ctx.strokeStyle=PRB;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(x+.5,24);ctx.lineTo(x+.5,H-8);ctx.stroke();ctx.setLineDash([]);
+ctx.beginPath();ctx.arc(x,y,6,0,TAU);ctx.fillStyle=PRB;ctx.fill();
+ctx.fillStyle=PRB;ctx.textAlign=x>cw-70?'right':'left';ctx.fillText(fmt(total(n0)),x+(x>cw-70?-10:10),y<40?y+16:y-8);}
+function update(){const n=+ns.value;nv.textContent=us(n);rows.forEach(r=>bar(r.el,r.get(n),r.col));bar(tot,total(n),scope('probe'));
+const off=rows.filter(r=>r.el.getAttribute('aria-pressed')==='false').map(r=>r.full);
+st.textContent=off.length?T.some(n,us(n),fmt(total(n)),off.join(T.and)):T.all(n,us(n),fmt(total(n)));draw();}
+ns.addEventListener('input',update);
+cv.addEventListener('click',e=>{const b=cv.getBoundingClientRect();ns.value=Math.round((e.clientX-b.left-12)/(b.width-24)*(LEN-1));ns.value=Math.max(0,Math.min(LEN-1,+ns.value));update();});
+new ResizeObserver(fit).observe(cv);update();
+})();
+</script>
+<script src="../assets/widget.js"></script>
+</body>
+</html>

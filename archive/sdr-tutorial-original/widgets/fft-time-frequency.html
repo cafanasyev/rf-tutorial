@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Размер FFT: детали по частоте против деталей по времени</title>
+<link rel="stylesheet" href="../assets/theme.css">
+</head>
+<body class="widget">
+<h2 class="sr-only" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0">Симуляция водопада: как размер FFT меняет детализацию по частоте и по времени</h2>
+<div style="display:flex;align-items:center;gap:10px;margin:0 0 4px">
+<label for="fft" style="font-size:14px;color:var(--text-secondary);white-space:nowrap">Размер FFT</label>
+<input type="range" id="fft" min="0" max="3" step="1" value="1" style="flex:1">
+<span id="nv" style="font-size:14px;font-weight:500;min-width:40px;text-align:right">128</span>
+</div>
+<div id="rd" style="font-size:13px;color:var(--text-secondary);margin:0 0 10px">&nbsp;</div>
+<canvas id="cv" role="img" aria-label="Симулированный спектр и водопад: две близкие несущие, пакеты с прыжками частоты и чирп" style="width:100%;height:300px;display:block;border-radius:8px;background:#0b1026"></canvas>
+<div id="seg" style="display:flex;gap:6px;margin:10px 0 0">
+<button data-d="0" style="flex:1;min-width:0">Кварц TCXO</button>
+<button data-d="1" style="flex:1;min-width:0">Дешёвый кварц</button>
+</div>
+<div style="font-size:12px;color:var(--text-muted);margin-top:6px">Симуляция: время замедлено, дрейф кварца утрирован</div>
+<script>
+(()=>{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),sl=document.getElementById('fft'),nv=document.getElementById('nv'),rd=document.getElementById('rd');
+const FS=200e3,ROW=32,K=2,NS=[32,128,512,2048],H=300,SPH=90,WFY=96,SN=Math.sqrt(0.001);
+const FF=getComputedStyle(document.body).fontFamily||'sans-serif';
+const stops=[[0,[11,16,38]],[.3,[29,63,143]],[.55,[31,158,154]],[.8,[242,193,78]],[1,[255,247,224]]];
+const lut=new Uint8ClampedArray(768);
+for(let i=0;i<256;i++){const t=i/255;let k=0;while(k<3&&t>stops[k+1][0])k++;const a=stops[k],b=stops[k+1],u=(t-a[0])/(b[0]-a[0]);for(let j=0;j<3;j++)lut[i*3+j]=a[1][j]+(b[1][j]-a[1][j])*u;}
+const HOP=[-20e3,0,20e3];
+const hsh=x=>{x=Math.imul(x^0x9e3779b9,0x85ebca6b);x^=x>>>13;x=Math.imul(x,0xc2b2ae35);x^=x>>>16;return x>>>0;};
+let g2=null;function gn(){if(g2!==null){const v=g2;g2=null;return v;}let u=0;while(u===0)u=Math.random();const r=Math.sqrt(-2*Math.log(u)),a=6.283185307*Math.random();g2=r*Math.sin(a);return r*Math.cos(a);}
+let N,M,win,sw,sw2,fre,fim,rows=[],bre=[],bim=[],spec=null,n=0,drift=0,cw=0,nb=360,dpr=1,wf,wfx,img;
+const ph=[0,0,0,0];
+function fft(re,im){const L=re.length;for(let i=1,j=0;i<L;i++){let b=L>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+for(let len=2;len<=L;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a),h=len>>1;for(let i=0;i<L;i+=len){let cr=1,ci=0;for(let j=0;j<h;j++){const k=i+j+h,vr=re[k]*cr-im[k]*ci,vi=re[k]*ci+im[k]*cr;re[k]=re[i+j]-vr;im[k]=im[i+j]-vi;re[i+j]+=vr;im[i+j]+=vi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t;}}}}
+function gen(c){for(let k=0;k<c;k++,n++){
+const d=drift?3e3*(0.7*Math.sin(2*Math.PI*n/(FS*0.02))+0.3*Math.sin(2*Math.PI*n/(FS*0.0073)+1.3)):0;
+let r=0,i=0;
+ph[0]+=2*Math.PI*(-62e3+d)/FS;ph[1]+=2*Math.PI*(-58e3+d)/FS;
+r+=0.25*(Math.cos(ph[0])+Math.cos(ph[1]));i+=0.25*(Math.sin(ph[0])+Math.sin(ph[1]));
+const pp=n%384,pi=(n/384)|0;
+if(pp<256){const hf=HOP[hsh(pi)%3],bit=hsh(pi*64+(pp>>4)+7)&1;ph[2]+=2*Math.PI*(hf+(bit?2e3:-2e3)+d)/FS;const e=pp<8?0.5-0.5*Math.cos(Math.PI*pp/8):pp>=248?0.5-0.5*Math.cos(Math.PI*(256-pp)/8):1;r+=0.3*e*Math.cos(ph[2]);i+=0.3*e*Math.sin(ph[2]);}
+const cp=n%2048;
+if(cp<1536){ph[3]+=2*Math.PI*(45e3+50e3*cp/1536+d)/FS;const e=cp<16?0.5-0.5*Math.cos(Math.PI*cp/16):cp>=1520?0.5-0.5*Math.cos(Math.PI*(1536-cp)/16):1;r+=0.25*e*Math.cos(ph[3]);i+=0.25*e*Math.sin(ph[3]);}
+bre.push(r+SN*gn());bim.push(i+SN*gn());}
+for(let q=0;q<4;q++)ph[q]%=2*Math.PI;}
+function proc(){while(bre.length>=N){for(let k=0;k<N;k++){fre[k]=bre[k]*win[k];fim[k]=bim[k]*win[k];}bre.splice(0,N);bim.splice(0,N);fft(fre,fim);
+const fl=0.002*sw2,db=new Float64Array(N);
+for(let j=0;j<N;j++){const k=(j+N/2)%N;db[j]=10*Math.log10((fre[k]*fre[k]+fim[k]*fim[k])/fl+1e-9);}
+const col=new Float64Array(nb);
+if(N<=nb){for(let c=0;c<nb;c++)col[c]=db[Math.floor(c*N/nb)];}
+else{for(let c=0;c<nb;c++){const a=Math.floor(c*N/nb),b=Math.max(a+1,Math.floor((c+1)*N/nb));let m=-99,h=0;for(let j=a;j<b;j++){if(db[j]>m)m=db[j];h+=1/(j-a+1);}col[c]=m-10*Math.log10(h);}}
+spec=col;const px=new Uint8ClampedArray(nb*4);
+for(let c=0;c<nb;c++){const t=Math.round(Math.min(1,Math.max(0,(col[c]+3)/43))*255)*3;px[c*4]=lut[t];px[c*4+1]=lut[t+1];px[c*4+2]=lut[t+2];px[c*4+3]=255;}
+for(let m=0;m<M;m++)rows.push(px);}}
+function fmtF(x){return x>=1e3?(+(x/1e3).toFixed(1))+' кГц':Math.round(x)+' Гц';}
+function fmtT(s){const ms=s*1e3;return(ms<1?ms.toFixed(2):ms<5?ms.toFixed(1):Math.round(ms))+' мс';}
+function setN(i){N=NS[i];M=N/ROW;win=new Float64Array(N);let s1=0,s2=0;for(let k=0;k<N;k++){const x=2*Math.PI*k/(N-1),w=0.35875-0.48829*Math.cos(x)+0.14128*Math.cos(2*x)-0.01168*Math.cos(3*x);win[k]=w;s1+=w;s2+=w*w;}
+sw=s1;sw2=s2;for(let k=0;k<N;k++)win[k]/=s1;sw2=s2/(s1*s1);fre=new Float64Array(N);fim=new Float64Array(N);rows=[];bre=[];bim=[];gen(N-K*ROW);
+nv.textContent=N;rd.textContent='Разрешение '+fmtF(FS/N)+' · один снимок '+fmtT(N/FS);}
+sl.addEventListener('input',()=>setN(+sl.value));
+const btns=[...document.querySelectorAll('#seg button')];
+function selD(v){drift=v;btns.forEach((b,j)=>{const on=j===v;b.style.background=on?'var(--bg-accent)':'';b.style.borderColor=on?'var(--border-accent)':'';b.style.color=on?'var(--text-accent)':'';});}
+btns.forEach(b=>b.addEventListener('click',()=>selD(+b.dataset.d)));
+function init(){const w=Math.round(cv.clientWidth)||360;if(w===cw)return;cw=w;dpr=window.devicePixelRatio||1;cv.width=Math.round(w*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);nb=w;wf=document.createElement('canvas');wf.width=nb;wf.height=H-WFY;wfx=wf.getContext('2d');wfx.fillStyle='#0b1026';wfx.fillRect(0,0,nb,H-WFY);img=wfx.createImageData(nb,1);setN(+sl.value);}
+const yOf=v=>Math.max(24,Math.min(SPH,SPH-(v+5)/50*(SPH-24)));
+function draw(){ctx.fillStyle='#0b1026';ctx.fillRect(0,0,cw,H);
+ctx.strokeStyle='rgba(255,255,255,0.07)';ctx.lineWidth=1;for(let k=1;k<3;k++){const y=Math.round(24+(SPH-24)*k/3)+0.5;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(cw,y);ctx.stroke();}
+if(spec){ctx.beginPath();for(let c=0;c<nb;c++){const y=yOf(spec[c]);c?ctx.lineTo(c+0.5,y):ctx.moveTo(0.5,y);}ctx.strokeStyle='#8fd3ff';ctx.lineWidth=1.25;ctx.stroke();ctx.lineTo(cw,SPH);ctx.lineTo(0,SPH);ctx.closePath();ctx.fillStyle='rgba(143,211,255,0.12)';ctx.fill();}
+ctx.imageSmoothingEnabled=false;ctx.drawImage(wf,0,WFY,cw,H-WFY);
+ctx.font='12px '+FF;ctx.fillStyle='#dfe6f2';ctx.textAlign='center';
+[[0.2,'2 несущие'],[0.5,'пакеты'],[0.85,'чирп']].forEach(([x,s])=>{const hw=ctx.measureText(s).width/2+4;ctx.fillText(s,Math.min(cw-hw,Math.max(hw,x*cw)),16);});
+const bh=0.01*FS/ROW,y0=WFY+10;ctx.fillStyle='rgba(255,255,255,0.85)';ctx.fillRect(6,y0,2,bh);ctx.fillRect(4,y0,6,1);ctx.fillRect(4,y0+bh-1,6,1);
+ctx.textAlign='left';ctx.font='11px '+FF;ctx.fillText('10 мс',13,y0+bh/2+4);}
+let last=0;
+function frame(now){requestAnimationFrame(frame);if(now-last<15||!wfx)return;last=now;gen(K*ROW);proc();
+for(let k=0;k<K&&rows.length;k++){const r=rows.shift();wfx.drawImage(wf,0,0,nb,wf.height-1,0,1,nb,wf.height-1);img.data.set(r);wfx.putImageData(img,0,0);}
+draw();}
+selD(0);new ResizeObserver(init).observe(cv);init();requestAnimationFrame(frame);
+})();
+</script>
+<script src="../assets/widget.js"></script>
+</body>
+</html>

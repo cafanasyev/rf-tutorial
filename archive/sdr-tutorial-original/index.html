@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDR, explained with simulators</title>
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 16px 0 8px; }
+  .card { display: block; text-decoration: none; color: inherit; background: var(--surface); border: 0.5px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .card:hover { border-color: var(--border-accent); }
+  .card h3 { margin: 0 0 4px; font-size: 16px; font-weight: 500; color: var(--text-primary); }
+  .card p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<main class="page">
+<h1>SDR, explained with simulators</h1>
+<p class="lede">Intuitive lessons on software-defined radio: what the main specs really do, how to read a waterfall, and how direction finders separate signals. Every simulator runs offline in your browser.</p>
+
+<h2>Lessons</h2>
+<div class="cards">
+  <a class="card" href="lessons/01-sdr-basics.html">
+    <h3>1. SDR specs, the intuitive way <span class="tag">RU</span></h3>
+    <p>Bandwidth, FFT size, ADC bits, gain, clock and filters, explained with a camera analogy. Three simulators.</p>
+  </a>
+  <a class="card" href="lessons/02-8bit-adc-filters.html">
+    <h3>2. 8-bit ADC: do filters help? <span class="tag">EN</span></h3>
+    <p>What the antenna, filters and LNA can and can't fix when you only have 8 bits.</p>
+  </a>
+  <a class="card" href="lessons/03-direction-finding.html">
+    <h3>3. Direction finding <span class="tag">EN</span></h3>
+    <p>How an antenna array separates two signals on the same frequency. Beamforming vs MUSIC simulator.</p>
+  </a>
+  <a class="card" href="lessons/04-hardware-comparison.html">
+    <h3>4. Hardware comparison <span class="tag">EN</span></h3>
+    <p>26 SDRs and spectrum analyzers with price, bandwidth, ADC bits and sources. Sortable, with a CSV.</p>
+  </a>
+</div>
+
+<h2>Simulators on their own</h2>
+<ul>
+  <li><a href="widgets/window-width.html">Window width (bandwidth): 20 MHz vs 2.4 MHz vs zoom</a></li>
+  <li><a href="widgets/fft-time-frequency.html">FFT size: frequency detail vs time detail, and clock drift</a></li>
+  <li><a href="widgets/adc-bits-gain.html">ADC bits and gain: the ceiling, the floor and ghost signals</a></li>
+  <li><a href="widgets/direction-finding.html">Direction finding: beamforming vs MUSIC, and reflections</a></li>
+</ul>
+<p style="font-size:14px;color:var(--text-secondary)">All simulators are simplified models built for intuition, not measurement tools.</p>
+</main>
+</body>
+</html>

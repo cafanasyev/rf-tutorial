@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two mixers: I and Q</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<script src="../assets/motion.js"></script>
+<style>
+  .seg { display: flex; gap: 6px; margin: 0 0 10px; }
+  .seg button { flex: 1; min-width: 0; padding: 6px 4px; line-height: 1.25; }
+  .seg button small { display: block; font-size:13px; color: var(--text-secondary); }
+  .seg button[aria-pressed="true"] { background: var(--bg-accent); border-color: var(--border-accent); }
+  table.steps { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  table.steps th { font-weight: 400; font-size: 13px; color: var(--text-secondary); text-align: right; padding: 4px 6px; border-bottom: 0.5px solid var(--border-strong); }
+  table.steps td { text-align: right; padding: 4px 6px; border-bottom: 0.5px solid var(--border); }
+  table.steps th:first-child, table.steps td:first-child { text-align: left; color: var(--text-secondary); }
+  table.steps td.sum { font-weight: 500; }
+  table.steps .pos { color: var(--text-success); }
+  table.steps .neg { color: var(--text-danger); }
+</style>
+</head>
+<body class="widget">
+<h2 class="sr-only">Two mixers, I and Q: the same station read at four moments, with the heterodyne and with the heterodyne a quarter swing earlier; the two sums drawn as a dot</h2>
+<div class="seg" id="seg" role="group" aria-label="Which station">
+<button type="button" data-f="1" aria-pressed="true">station 100.5 MHz<small>above the heterodyne</small></button>
+<button type="button" data-f="-1" aria-pressed="false">station 99.5 MHz<small>below the heterodyne</small></button>
+</div>
+<canvas id="cv" role="img" aria-label="One swing of the heterodyne: the station's wave with four marked moments, and under it the commands of mixer I and of mixer Q, whose commands come a quarter swing earlier" style="width:100%;height:196px;display:block;border-radius:8px;background:var(--scope-bg)"></canvas>
+<table class="steps">
+<thead><tr><th>moment</th><th>1</th><th>2</th><th>3</th><th>4</th><th>sum</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<canvas id="pl" role="img" aria-label="The two sums drawn as a dot: I to the right, Q up. The line shows where the dot has been since 0 microseconds" style="width:100%;height:250px;display:block;border-radius:8px;background:var(--scope-bg);margin-top:10px"></canvas>
+<div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+<label for="ts" style="font-size:14px;color:var(--text-secondary);white-space:nowrap">Time</label>
+<input id="ts" type="range" min="0" max="40" step="1" value="0" style="flex:1;min-width:0;height:36px">
+<span id="tv" style="font-size:14px;font-weight:500;min-width:64px;text-align:right">0.00 µs</span>
+</div>
+<div id="st" style="font-size:14px;color:var(--text-secondary);margin-top:8px;min-height:84px"></div>
+<div style="font-size:13px;color:var(--text-muted);margin-top:4px">Simulation: the heterodyne on 100.0 MHz. At each moment of time the two mixers read the station at 4 moments during one heterodyne swing, 10 nanoseconds. A station 0.5 MHz away runs half a swing ahead or behind every microsecond.</div>
+<script>
+(()=>{
+const T={station:'station',mixI:'mixer I',mixQ:'mixer Q',hetI:'heterodyne',hetQ:'heterodyne a quarter swing earlier',pass:'pass',flip:'flip',sum:'sum',
+inStep:'in step',ahead:'¼ ahead',opposite:'opposite',behind:'¼ behind',us:' µs',
+pos:s=>s===0?'in step with the heterodyne':s===90?'a quarter swing ahead of the heterodyne':s===-90?'a quarter swing behind the heterodyne':Math.abs(s)===180?'opposite to the heterodyne':(Math.abs(s)/360).toFixed(2)+' of a swing '+(s>0?'ahead of':'behind')+' the heterodyne',
+head:(t,p)=>t+': the station is '+p+'.',
+zero:' Mixer I alone shows zero here, as if there were no station. Q shows it is there at full strength.',
+start:' Move the time slider: the station drifts against the heterodyne, and the dot moves.',
+turn:f=>' Since 0 µs the dot has turned '+(f>0?'anticlockwise':'clockwise')+': the station is '+(f>0?'above':'below')+' the heterodyne.'};
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),pl=document.getElementById('pl'),px=pl.getContext('2d');
+const rowsEl=document.getElementById('rows'),ts=document.getElementById('ts'),tv=document.getElementById('tv'),st=document.getElementById('st');
+const segBtns=[...document.querySelectorAll('#seg button')];
+const FF=getComputedStyle(document.body).fontFamily||'sans-serif',TAU=Math.PI*2,RAD=Math.PI/180;
+const SIG=scope('signal'),PRB=scope('probe'),GRID=scope('grid'),DIM=scope('dim'),POS=scope('pos'),NEG=scope('neg'),INK=scope('ink');
+// Heterodyne phases of the 4 moments, two in each half swing.
+const PH=[-45,45,135,225];
+// Mixer I passes while cos(phase) > 0; mixer Q's heterodyne runs a quarter swing earlier: cos(phase + 90°).
+const cmdI=ph=>Math.cos(ph*RAD)>0?1:-1,cmdQ=ph=>Math.cos((ph+90)*RAD)>0?1:-1;
+let f=1,t=0,cw=0,pw=0;
+const shiftAt=t=>{let s=Math.round(f*180*t);s=((s+180)%360+360)%360-180;return s===-180?180:s;};
+const val=(i,s)=>Math.cos((PH[i]+s)*RAD);
+const sums=s=>{let I=0,Q=0;for(let i=0;i<4;i++){I+=cmdI(PH[i])*val(i,s);Q+=cmdQ(PH[i])*val(i,s);}return [I,Q];};
+const fmt=v=>Math.abs(v)<0.05?'0.0':(v>0?'+':'−')+Math.abs(v).toFixed(1);
+const cls=v=>Math.abs(v)<0.05?'':v>0?'pos':'neg';
+function size(c,k,h){const w=Math.round(c.clientWidth)||360,d=window.devicePixelRatio||1;c.width=Math.round(w*d);c.height=Math.round(h*d);k.setTransform(d,0,0,d,0,0);return w;}
+function fit(){cw=size(cv,ctx,196);pw=size(pl,px,250);draw();}
+function cmdRow(L,R,X,y,h,cmd,label,color){
+ctx.textAlign='left';ctx.fillStyle=color;ctx.fillText(label,L,y-6);
+for(let ph=-90;ph<270;ph+=90){const c=cmd(ph+45),x0=X(ph),x1=X(ph+90);
+ctx.fillStyle=c>0?'rgba(95,212,122,0.22)':'rgba(240,128,128,0.22)';ctx.fillRect(x0+1,y,x1-x0-2,h);
+ctx.fillStyle=c>0?POS:NEG;ctx.textAlign='center';ctx.fillText(c>0?T.pass:T.flip,(x0+x1)/2,y+h/2+4);}}
+function drawWave(s){const L=12,R=cw-12,X=ph=>L+(ph+90)/360*(R-L),yc=56,a=28;
+ctx.fillStyle=scope('bg');ctx.fillRect(0,0,cw,196);ctx.font='13px '+FF;
+ctx.textAlign='left';ctx.fillStyle=SIG;ctx.fillText(T.station,L,16);
+ctx.strokeStyle=GRID;ctx.beginPath();ctx.moveTo(L,yc+.5);ctx.lineTo(R,yc+.5);ctx.stroke();
+ctx.strokeStyle=SIG;ctx.lineWidth=2;ctx.beginPath();
+for(let i=0;i<=240;i++){const ph=-90+360*i/240,y=yc-a*Math.cos((ph+s)*RAD);i?ctx.lineTo(X(ph),y):ctx.moveTo(X(ph),y);}
+ctx.stroke();ctx.lineWidth=1;
+cmdRow(L,R,X,110,24,cmdI,'I: '+T.hetI,PRB);cmdRow(L,R,X,164,24,cmdQ,'Q: '+T.hetQ,PRB);
+for(let i=0;i<4;i++){const x=X(PH[i]),y=yc-a*val(i,s);
+ctx.strokeStyle=DIM;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(x+.5,y+(y<yc?6:22));ctx.lineTo(x+.5,96);ctx.moveTo(x+.5,136);ctx.lineTo(x+.5,150);ctx.stroke();ctx.setLineDash([]);
+ctx.beginPath();ctx.arc(x,y,5,0,TAU);ctx.fillStyle=PRB;ctx.fill();
+ctx.fillStyle=INK;ctx.textAlign='center';ctx.fillText(String(i+1),x,y<yc?y-9:y+17);}}
+function drawPlane(s){const W=pw,H=250,cx=W/2,cy=H/2,r=Math.min(W/2-70,H/2-40),k=r/(2*Math.SQRT2);
+px.fillStyle=scope('bg');px.fillRect(0,0,W,H);px.font='13px '+FF;
+px.strokeStyle=GRID;px.beginPath();px.moveTo(cx-r-24,cy+.5);px.lineTo(cx+r+24,cy+.5);px.moveTo(cx+.5,cy-r-24);px.lineTo(cx+.5,cy+r+24);px.stroke();
+px.fillStyle=DIM;px.textAlign='right';px.fillText('I →',cx+r+24,cy+18);px.textAlign='center';px.fillText('Q ↑',cx,cy-r-28);
+px.strokeStyle=DIM;px.setLineDash([3,4]);px.beginPath();px.arc(cx,cy,r,0,TAU);px.stroke();px.setLineDash([]);
+// The four named positions.
+[[T.inStep,r+6,-8,'left'],[T.ahead,8,-r-8,'left'],[T.opposite,-r-8,-6,'right'],[T.behind,8,r+16,'left']].forEach(([n,dx,dy,al])=>{px.textAlign=al;px.fillStyle=DIM;px.fillText(n,cx+dx,cy+dy);});
+// Where the dot has been since 0 µs.
+px.strokeStyle=SIG;px.lineWidth=2;px.beginPath();
+for(let i=0;i<=Math.round(t*100);i++){const [I,Q]=sums(f*180*i/100),x=cx+I*k,y=cy-Q*k;i?px.lineTo(x,y):px.moveTo(x,y);}
+px.stroke();
+const [I,Q]=sums(s),x=cx+I*k,y=cy-Q*k;
+px.strokeStyle=PRB;px.beginPath();px.moveTo(cx,cy);px.lineTo(x,y);px.stroke();px.lineWidth=1;
+px.beginPath();px.arc(x,y,7,0,TAU);px.fillStyle=PRB;px.fill();
+px.textAlign='left';px.fillStyle=INK;px.fillText('I = '+fmt(I)+',  Q = '+fmt(Q),10,H-10);}
+function table(s){const [I,Q]=sums(s);let h='<tr><td>'+T.station+'</td>';
+for(let i=0;i<4;i++){const v=val(i,s);h+='<td class="'+cls(v)+'">'+fmt(v)+'</td>';}
+h+='<td></td></tr>';
+[[T.mixI,cmdI,I],[T.mixQ,cmdQ,Q]].forEach(([n,c,S])=>{h+='<tr><td>'+n+'</td>';for(let i=0;i<4;i++){const o=c(PH[i])*val(i,s);h+='<td class="'+cls(o)+'">'+fmt(o)+'</td>';}h+='<td class="sum '+cls(S)+'">'+fmt(S)+'</td></tr>';});
+rowsEl.innerHTML=h;}
+function draw(){if(!cw)return;const s=shiftAt(t);drawWave(s);drawPlane(s);}
+function update(){const s=shiftAt(t),[I]=sums(s);segBtns.forEach(b=>b.setAttribute('aria-pressed',+b.dataset.f===f));
+const tt=t.toFixed(2)+T.us;tv.textContent=tt;draw();table(s);
+st.textContent=T.head(tt,T.pos(s))+(Math.abs(I)<0.05?T.zero:'')+(t===0?T.start:t>=0.25?T.turn(f):'');}
+segBtns.forEach(b=>b.addEventListener('click',()=>{f=+b.dataset.f;update();}));
+ts.addEventListener('input',()=>{t=ts.value/20;update();});
+new ResizeObserver(fit).observe(document.body);update();
+})();
+</script>
+<script src="../assets/widget.js"></script>
+</body>
+</html>

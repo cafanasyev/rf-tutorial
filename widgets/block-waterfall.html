@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From blocks to a waterfall</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<script src="../assets/motion.js"></script>
+</head>
+<body class="widget">
+<h2 class="sr-only">Each block of samples gives one spectrum; painted as colours, that spectrum becomes one row of the waterfall, and the rows stack up over time</h2>
+<canvas id="cv" role="img" aria-label="Top: the spectrum of the current block, 1024 bins from 98.8 to 101.2 MHz. Middle: the same bins painted as colours, one row. Bottom: the waterfall, the newest row on top" style="width:100%;height:430px;display:block;border-radius:8px;background:var(--scope-bg)"></canvas>
+<div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+<label for="ts" style="font-size:14px;color:var(--text-secondary);white-space:nowrap">Time</label>
+<input id="ts" type="range" min="0" max="59" step="1" value="0" style="flex:1;min-width:0;height:36px">
+<button id="play" aria-pressed="false" style="min-height:36px;padding:4px 14px">Play</button>
+</div>
+<div id="st" style="font-size:14px;color:var(--text-secondary);margin-top:6px;min-height:63px"></div>
+<div style="font-size:13px;color:var(--text-muted);margin-top:4px">Simulation: heterodyne on 100.0 MHz, 2.4 million samples per second, blocks of 1024 samples. Software doesn't draw all 2,344 blocks of each second: here one block every 50 ms becomes a row. A weak transmitter on 100.3 MHz switches on for one second.</div>
+<script>
+(()=>{
+const T={spec:ms=>'block at '+ms+' ms → FFT → 1024 bins: the spectrum',row:'the same 1024 bins as colours: one row',wf:'the waterfall: newest row on top',
+ now:'now',ago:s=>s+' s ago',mhz:' MHz',play:'Play',stop:'Stop',
+ msg:(k,ms)=>'Row '+(k+1)+': the block that starts at '+ms+' ms. The FFT turned its 1024 samples into 1024 bins, the spectrum at the top. Painted as colours, the same bins became the top row of the waterfall, and the older rows moved down.',
+ on:' The transmitter on 100.3 MHz is on: its line grows down the waterfall.'};
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),ts=document.getElementById('ts'),pb=document.getElementById('play'),st=document.getElementById('st');
+const FF=getComputedStyle(document.body).fontFamily||'sans-serif',TAU=Math.PI*2,H=430,N=1024,FS=2.4e6,F0=100.0,ROWS=60,ROW_MS=50;
+const DIM=scope('dim'),GRID=scope('grid'),SIG=scope('signal'),PRB=scope('probe'),INK=scope('ink');
+// The waterfall palette, the same as in the FFT-size simulator.
+const stops=[[0,[11,16,38]],[.3,[29,63,143]],[.55,[31,158,154]],[.8,[242,193,78]],[1,[255,247,224]]];
+const lut=new Uint8ClampedArray(768);
+for(let i=0;i<256;i++){const t=i/255;let k=0;while(k<3&&t>stops[k+1][0])k++;const a=stops[k],b=stops[k+1],u=(t-a[0])/(b[0]-a[0]);for(let j=0;j<3;j++)lut[i*3+j]=a[1][j]+(b[1][j]-a[1][j])*u;}
+// Stations as offsets from the heterodyne. FM: music swings each one up to 75 kHz either side.
+// The weak one on 100.3 MHz is a transmitter that is on only from 1.0 s to 2.0 s.
+let seed=5;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+const gauss=()=>{let u=0;while(!u)u=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(TAU*rnd());};
+const SRC=[{mhz:100.5,a:0.5},{mhz:100.7,a:0.3},{mhz:99.6,a:0.15},{mhz:100.3,a:0.08,from:1000,to:2000}].map(s=>{
+ const tones=[];let tot=0;for(let j=0;j<6;j++){const share=rnd();tot+=share;tones.push([200+rnd()*14800,share,rnd()*TAU]);}
+ tones.forEach(t=>t[1]/=tot);return Object.assign(s,{tones,phase:rnd()*TAU});});
+function angle(s,t){let a=TAU*(s.mhz-F0)*1e6*t+s.phase;for(const [f,share,p] of s.tones)a+=75e3*share*(Math.cos(p)-Math.cos(TAU*f*t+p))/f;return a;}
+function fft(re,im){for(let i=1,j=0;i<N;i++){let b=N>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]];}}
+for(let len=2;len<=N;len<<=1){const a=-TAU/len;for(let i=0;i<N;i+=len)for(let k=0;k<len/2;k++){const c=Math.cos(a*k),s=Math.sin(a*k),p=i+k,q=p+len/2,tr=re[q]*c-im[q]*s,ti=re[q]*s+im[q]*c;re[q]=re[p]-tr;im[q]=im[p]-ti;re[p]+=tr;im[p]+=ti;}}}
+// All rows are computed once: row k is the FFT of the block that starts at k × 50 ms.
+const rows=[];
+for(let k=0;k<ROWS;k++){const t0=k*ROW_MS/1e3,re=new Float64Array(N),im=new Float64Array(N);
+for(let n=0;n<N;n++){const t=t0+n/FS,w=0.5-0.5*Math.cos(TAU*n/(N-1));let i=0.02*gauss(),q=0.02*gauss();
+for(const s of SRC){if(s.from!==undefined&&(t*1e3<s.from||t*1e3>=s.to))continue;const a=angle(s,t);i+=s.a*Math.cos(a);q+=s.a*Math.sin(a);}
+re[n]=i*w;im[n]=q*w;}
+fft(re,im);const db=new Float64Array(N);
+for(let k2=0;k2<N;k2++){const j=(k2+N/2)%N;db[k2]=10*Math.log10(re[j]*re[j]+im[j]*im[j]+1e-12);}  // 98.8 MHz first
+rows.push(db);}
+// One colour scale for the whole picture: from the noise floor to the strongest bin.
+const all=[].concat(...rows.map(r=>Array.from(r))).sort((a,b)=>a-b),LO=all[Math.floor(all.length*0.5)],HI=all[all.length-1];
+const level=v=>Math.min(1,Math.max(0,(v-LO)/(HI-LO)));
+let cw=0,k=0;
+function fit(){const w=Math.round(cv.clientWidth)||360,d=window.devicePixelRatio||1;cw=w;cv.width=Math.round(w*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw();}
+function colourRow(db,x0,x1,y,h){const w=Math.max(1,Math.round(x1-x0));for(let c=0;c<w;c++){const a=Math.floor(c*N/w),b=Math.max(a+1,Math.floor((c+1)*N/w));let m=-1e9;for(let j=a;j<b;j++)m=Math.max(m,db[j]);
+const t=Math.round(level(m)*255)*3;ctx.fillStyle='rgb('+lut[t]+','+lut[t+1]+','+lut[t+2]+')';ctx.fillRect(x0+c,y,1.2,h);}}
+function draw(){if(!cw)return;const L=10,R=cw-10,xf=m=>L+(m-(F0-1.2))/2.4*(R-L);
+ctx.fillStyle=scope('bg');ctx.fillRect(0,0,cw,H);ctx.font='13px '+FF;ctx.textAlign='left';
+// 1. The spectrum of the current block.
+const sy=26,sh=96,db=rows[k];ctx.fillStyle=DIM;ctx.fillText(T.spec(k*ROW_MS),L,16);
+ctx.strokeStyle=GRID;for(const m of [99.0,99.5,100.0,100.5,101.0]){ctx.beginPath();ctx.moveTo(xf(m)+.5,sy);ctx.lineTo(xf(m)+.5,sy+sh);ctx.stroke();}
+ctx.beginPath();for(let j=0;j<N;j++){const x=xf(F0-1.2+2.4*j/N),y=sy+sh-level(db[j])*sh;j?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+ctx.strokeStyle=SIG;ctx.lineWidth=1.3;ctx.stroke();ctx.lineWidth=1;ctx.lineTo(R,sy+sh);ctx.lineTo(L,sy+sh);ctx.closePath();ctx.fillStyle='rgba(143,211,255,0.12)';ctx.fill();
+// 2. The same bins as one row of colours.
+const ry=sy+sh+26;ctx.fillStyle=DIM;ctx.fillText(T.row,L,ry-6);colourRow(db,L,R,ry,14);
+ctx.strokeStyle=PRB;ctx.lineWidth=1.5;ctx.strokeRect(L-1,ry-1,R-L+2,16);ctx.lineWidth=1;
+// 3. The waterfall: rows 0..k, the newest on top.
+const wy=ry+46,wh=H-wy-30,rh=wh/ROWS;ctx.fillStyle=DIM;ctx.fillText(T.wf,L,wy-8);
+ctx.fillStyle='rgba(255,255,255,0.04)';ctx.fillRect(L,wy,R-L,wh);
+for(let j=0;j<=k;j++)colourRow(rows[k-j],L,R,wy+j*rh,rh+0.5);
+ctx.strokeStyle=PRB;ctx.lineWidth=1.5;ctx.strokeRect(L-1,wy-1,R-L+2,rh+2);ctx.lineWidth=1;
+ctx.fillStyle=INK;ctx.textAlign='right';ctx.fillText(T.now,R-4,wy+12);
+if(k>=20){ctx.fillText(T.ago((k*ROW_MS/1e3).toFixed(1)),R-4,wy+k*rh-4);}
+// ruler
+ctx.fillStyle=DIM;ctx.textAlign='center';for(const m of [99.0,99.5,100.0,100.5,101.0]){ctx.fillRect(xf(m),wy+wh+2,1,5);ctx.fillText(m.toFixed(1)+(m===101.0?T.mhz:''),Math.min(xf(m),R-24),wy+wh+20);}}
+function update(){k=+ts.value;draw();const ms=k*ROW_MS,src=SRC[3];st.textContent=T.msg(k,ms)+(ms>=src.from&&ms<src.to?T.on:'');}
+ts.addEventListener('input',update);
+let raf=0,last=0;function tick(now){raf=requestAnimationFrame(tick);if(now-last<120)return;last=now;ts.value=(+ts.value+1)%ROWS;update();}
+pb.addEventListener('click',()=>{const on=pb.getAttribute('aria-pressed')!=='true';pb.setAttribute('aria-pressed',on);pb.textContent=on?T.stop:T.play;pb.style.background=on?'var(--bg-accent)':'';if(on)raf=requestAnimationFrame(tick);else cancelAnimationFrame(raf);});
+update();new ResizeObserver(fit).observe(cv);
+})();
+</script>
+<script src="../assets/widget.js"></script>
+</body>
+</html>

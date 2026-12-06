@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside an SDR: from antenna to the screen</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<script src="../assets/motion.js"></script>
+</head>
+<body class="widget">
+<h2 class="sr-only" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0">The heterodyne picks a 2.4 MHz slice of the FM band and shifts it down for the ADC; the software adds the tuning frequency back for the screen</h2>
+<canvas id="cv" role="img" aria-label="Block diagram antenna, multiplier, filter, ADC, FFT driven by one crystal; the FM band with the selected window; the window as the ADC sees it and as the screen shows it" style="width:100%;height:392px;display:block;border-radius:8px;background:var(--scope-bg)"></canvas>
+<div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+<label for="tune" style="font-size:14px;color:var(--text-secondary);white-space:nowrap">Tuning</label>
+<input id="tune" type="range" min="0" max="58" step="1" value="24" style="flex:1;min-width:0;height:36px">
+</div>
+<div style="display:flex;gap:8px;margin-top:6px">
+<button id="xt" aria-pressed="false" style="flex:1;min-width:0;min-height:40px">Cheap crystal: 50 ppm off</button>
+</div>
+<div id="st" style="font-size:14px;color:var(--text-secondary);margin-top:8px;min-height:63px"></div>
+<div style="font-size:13px;color:var(--text-muted);margin-top:4px">Simulation of an RTL-SDR on the FM broadcast band: 28.8 MHz crystal, 2.4 million samples per second.</div>
+<script>
+(()=>{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),tune=document.getElementById('tune'),xb=document.getElementById('xt'),st=document.getElementById('st');
+const FF=getComputedStyle(document.body).fontFamily||'sans-serif',TAU=Math.PI*2,H=392,XT=28.8e6,HALF=1.2e6,A0=97e6,A1=104e6;
+const INK=scope('ink'),DIM=scope('dim'),GRID=scope('grid'),SIG=scope('signal'),PRB=scope('probe'),BOX='rgba(255,255,255,0.07)';
+// FM stations: centre frequency and strength in dB
+const ST=[[97.3,-30],[98.1,-26],[99.0,-40],[99.8,-22],[100.5,-28],[101.2,-42],[102.0,-32],[102.8,-38],[103.6,-27]].map(([c,db])=>({c:c*1e6,db}));
+let bad=false,cw=0;
+const loN=()=>97.6e6+(+tune.value)*0.1e6,loA=()=>loN()*(bad?1+50e-6:1);
+// stable fake noise: the same frequency always gets the same jitter
+function nz(f){const k=Math.round(f/4e3);let x=Math.sin(k*12.9898)*43758.5453;return x-Math.floor(x);}
+function pdb(f){let p=Math.pow(10,(-80+nz(f)*5)/10);for(const s of ST){const u=Math.abs(f-s.c)/100e3;if(u<1)p+=Math.pow(10,s.db/10)*Math.pow(0.5+0.5*Math.cos(Math.PI*u),0.6);}return 10*Math.log10(p);}
+function fit(){const w=Math.round(cv.clientWidth)||360,d=window.devicePixelRatio||1;cw=w;cv.width=Math.round(w*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw();}
+function box(x,y,w,h,s,col){ctx.fillStyle=scope('bg');ctx.fillRect(x,y,w,h);ctx.fillStyle=BOX;ctx.strokeStyle=col||'rgba(223,230,242,0.35)';ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,5):ctx.rect(x,y,w,h);ctx.fill();ctx.stroke();ctx.fillStyle=col||INK;ctx.textAlign='center';ctx.fillText(s,x+w/2,y+h/2+4);}
+function arrow(x0,y0,x1,y1){ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();const a=Math.atan2(y1-y0,x1-x0);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x1-5*Math.cos(a-0.5),y1-5*Math.sin(a-0.5));ctx.lineTo(x1-5*Math.cos(a+0.5),y1-5*Math.sin(a+0.5));ctx.closePath();ctx.fill();}
+function spec(y,h,fx,col){const L=10,R=cw-10,yd=v=>y+h-Math.max(0,Math.min(1,(v+82)/64))*h;ctx.beginPath();for(let x=L;x<=R;x++){const Y=yd(fx(x));x===L?ctx.moveTo(x,Y):ctx.lineTo(x,Y);}
+ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.stroke();ctx.lineWidth=1;ctx.lineTo(R,y+h);ctx.lineTo(L,y+h);ctx.closePath();ctx.fillStyle='rgba(143,211,255,0.12)';ctx.fill();}
+function ticks(y,c,f0,f1,step,fmt,unit){const L=10,R=cw-10;ctx.strokeStyle='rgba(223,230,242,0.5)';ctx.fillStyle='rgba(223,230,242,0.75)';ctx.font='13px '+FF;
+const i0=Math.ceil(f0/step-1e-6),i1=Math.floor(f1/step+1e-6);let lim=cw+20;for(let i=i1;i>=i0;i--){const F=i*step,x=L+(F-f0)/(f1-f0)*(R-L),s=fmt(F+c)+(i===i1?' '+unit:''),w=ctx.measureText(s).width,lx=Math.min(R-w,Math.max(L,x-w/2));
+ctx.beginPath();ctx.moveTo(Math.round(x)+.5,y);ctx.lineTo(Math.round(x)+.5,y+5);ctx.stroke();if(lx+w<=lim-8){ctx.fillText(s,lx,y+17);lim=lx;}}ctx.font='13px '+FF;}
+function draw(){if(!cw)return;const L=10,R=cw-10,W=R-L,ln=loN(),la=loA();ctx.fillStyle=scope('bg');ctx.fillRect(0,0,cw,H);ctx.font='13px '+FF;
+// block diagram: antenna → × → filter → ADC → FFT, one crystal feeds × and ADC
+const g=8,bw=(W-4*g)/5,bx=i=>L+i*(bw+g),by=8,bh=26,names=['antenna','×','filter','ADC','FFT'];
+ctx.fillStyle='rgba(223,230,242,0.5)';ctx.strokeStyle='rgba(223,230,242,0.5)';for(let i=0;i<4;i++)arrow(bx(i)+bw+1,by+bh/2,bx(i+1)-1,by+bh/2);
+names.forEach((s,i)=>box(bx(i),by,bw,bh,s,i===1?PRB:null));
+const cy=52,cx0=bx(1)+bw/2,cx1=bx(3)+bw/2;ctx.strokeStyle=PRB;ctx.fillStyle=PRB;arrow(cx0,cy+10,cx0,by+bh+1);arrow(cx1,cy+10,cx1,by+bh+1);
+ctx.beginPath();ctx.moveTo(cx0,cy+10.5);ctx.lineTo(cx1,cy+10.5);ctx.stroke();box(bx(2)-g/2,cy,bw+g,20,'crystal',PRB);
+ctx.fillStyle=PRB;ctx.textAlign='left';ctx.font='13px '+FF;ctx.fillText((XT*la/ln/1e6).toFixed(4)+' MHz × '+(ln/XT).toFixed(4)+' = '+(la/1e6).toFixed(3)+' MHz heterodyne',L,92);ctx.font='13px '+FF;
+// the whole FM band at the antenna, with the window the heterodyne selects
+const ay=126,ah=56,fa=f=>L+(f-A0)/(A1-A0)*W;ctx.fillStyle=DIM;ctx.textAlign='left';ctx.fillText('antenna: everything in the FM band',L,ay-6);
+spec(ay,ah,x=>pdb(A0+(x-L)/W*(A1-A0)),SIG);
+const w0=fa(la-HALF),w1=fa(la+HALF);ctx.fillStyle='rgba(242,193,78,0.16)';ctx.fillRect(w0,ay,w1-w0,ah);ctx.strokeStyle=PRB;ctx.strokeRect(w0+.5,ay+.5,w1-w0-1,ah-1);
+ticks(ay+ah,0,A0,A1,1e6,F=>(F/1e6).toFixed(0),'MHz');
+// funnel from the window to the zoomed view
+const zy=272,zh=70;ctx.strokeStyle='rgba(242,193,78,0.45)';ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(w0,ay+ah+22);ctx.lineTo(L,zy-44);ctx.moveTo(w1,ay+ah+22);ctx.lineTo(R,zy-44);ctx.stroke();ctx.setLineDash([]);
+// what the ADC delivers: offsets from the heterodyne
+ticks(zy-24,0,-HALF,HALF,0.5e6,F=>(F>0?'+':F<0?'−':'')+Math.abs(F/1e6).toFixed(1),'MHz');
+ctx.fillStyle=DIM;ctx.textAlign='left';ctx.fillText('ADC numbers: distance from the heterodyne',L,zy-30);
+// filter roll-off near the edges of the window
+spec(zy,zh,x=>{const o=-HALF+(x-L)/W*2*HALF,e=Math.max(0,Math.abs(o)/HALF-0.85)/0.15;return pdb(la+o)-e*e*25;},SIG);
+ctx.strokeStyle='rgba(242,193,78,0.6)';ctx.beginPath();ctx.moveTo(L+W/2+.5,zy);ctx.lineTo(L+W/2+.5,zy+zh);ctx.stroke();
+// what the screen shows: heterodyne setting added back
+ticks(zy+zh,ln,-HALF,HALF,0.5e6,F=>(F/1e6).toFixed(1),'MHz');
+ctx.fillStyle=DIM;ctx.textAlign='left';ctx.fillText('screen: ADC number + '+(ln/1e6).toFixed(1)+' MHz',L,H-8);
+// status
+const inW=ST.filter(s=>Math.abs(s.c-la)<HALF*0.95).sort((a,b)=>Math.abs(a.c-la-0.4e6)-Math.abs(b.c-la-0.4e6));
+let m='Heterodyne '+(ln/1e6).toFixed(1)+' MHz: the window is '+((ln-HALF)/1e6).toFixed(1)+'–'+((ln+HALF)/1e6).toFixed(1)+' MHz.';
+if(inW.length){const s=inW[0],o=s.c-la,sh=s.c-(la-ln);m+=' The station on '+(s.c/1e6).toFixed(1)+' MHz reaches the ADC at '+(o>=0?'+':'−')+Math.abs(o/1e6).toFixed(3)+' MHz, and the screen shows it at '+(sh/1e6).toFixed(3)+' MHz.';
+if(bad)m+=' The crystal runs 50 ppm fast, so the heterodyne is '+((la-ln)/1e3).toFixed(1)+' kHz too high and every station shows that much too low.';}
+st.textContent=m;}
+tune.addEventListener('input',draw);
+xb.addEventListener('click',()=>{bad=!bad;xb.setAttribute('aria-pressed',bad);xb.style.background=bad?'var(--bg-accent)':'';draw();});
+new ResizeObserver(fit).observe(cv);
+})();
+</script>
+<script src="../assets/widget.js"></script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heterodyne: multiplying shifts a station down</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<script src="../assets/motion.js"></script>
+</head>
+<body class="widget">
+<h2 class="sr-only" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0">Multiplying a station by the heterodyne wave gives a slow wave at the difference frequency, slow enough for the ADC</h2>
+<div style="display:flex;align-items:center;gap:10px;margin:0 0 10px">
+<label for="lo" style="font-size:14px;color:var(--text-secondary);white-space:nowrap">Heterodyne</label>
+<input id="lo" type="range" min="0" max="30" step="1" value="10" style="flex:1;min-width:0;height:36px">
+<span id="lv" style="font-size:14px;font-weight:500;min-width:84px;text-align:right">100.0 MHz</span>
+</div>
+<canvas id="cv" role="img" aria-label="Four rows: the station wave, the heterodyne wave, their product, and the slow wave left after the filter with the ADC samples on it" style="width:100%;height:372px;display:block;border-radius:8px;background:var(--scope-bg)"></canvas>
+<div id="st" style="font-size:14px;color:var(--text-secondary);margin-top:8px;min-height:63px"></div>
+<div style="font-size:13px;color:var(--text-muted);margin-top:4px">Simulation. The fast waves are drawn about 18 times slower than real ones so the swings stay visible; the difference between them is exact. A real 100.5 MHz wave makes 402 swings in these 4 µs.</div>
+<script>
+(()=>{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),lo=document.getElementById('lo'),lv=document.getElementById('lv'),st=document.getElementById('st');
+const FF=getComputedStyle(document.body).fontFamily||'sans-serif',TAU=Math.PI*2,H=372,T=4e-6,FST=100.5e6,K=95e6,ADC=2.4e6,PH=0.9;
+const INK=scope('ink'),DIM=scope('dim'),GRID=scope('grid'),SIG=scope('signal'),PRB=scope('probe'),OUT=scope('pos');
+// Both fast waves are drawn with the same 95 MHz taken off, so their difference stays exact.
+let cw=0;
+const fLo=()=>99.0e6+(+lo.value)*0.1e6;
+function fit(){const w=Math.round(cv.clientWidth)||360,d=window.devicePixelRatio||1;cw=w;cv.width=Math.round(w*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw();}
+function wave(yc,amp,col,f){const L=10,R=cw-10,M=Math.max(400,(R-L)*3);ctx.strokeStyle=col;ctx.lineWidth=1.3;ctx.beginPath();
+for(let i=0;i<=M;i++){const t=i/M*T,y=yc-f(t)*amp,x=L+i/M*(R-L);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();ctx.lineWidth=1;}
+function axis(yc){ctx.strokeStyle=GRID;ctx.beginPath();ctx.moveTo(10,yc+.5);ctx.lineTo(cw-10,yc+.5);ctx.stroke();}
+function label(s,y,col){ctx.fillStyle=col||DIM;ctx.textAlign='left';ctx.fillText(s,10,y);}
+function draw(){if(!cw)return;const f=fLo(),d=FST-f,ad=Math.abs(d),L=10,R=cw-10,X=t=>L+t/T*(R-L);
+ctx.fillStyle=scope('bg');ctx.fillRect(0,0,cw,H);ctx.font='13px '+FF;
+const s=t=>Math.cos(TAU*(FST-K)*t),h=t=>Math.cos(TAU*(f-K)*t+PH),slow=t=>0.5*Math.cos(TAU*d*t-PH);
+label('station from the antenna: 100.5 MHz',16);axis(46);wave(46,18,SIG,s);
+label('heterodyne from the crystal: '+(f/1e6).toFixed(1)+' MHz',90,PRB);axis(118);wave(118,18,PRB,h);
+label('product = station × heterodyne',162,INK);axis(196);wave(196,26,'rgba(223,230,242,0.55)',t=>s(t)*h(t));
+ctx.setLineDash([5,4]);wave(196,26,OUT,slow);ctx.setLineDash([]);
+const inWin=ad<=1.2e6;
+label('after the filter: '+(ad/1e6).toFixed(1)+' MHz'+(inWin?', with ADC samples':', too fast for the ADC'),246,OUT);axis(284);wave(284,52,OUT,slow);
+// ADC samples: 2.4 million per second
+if(inWin){ctx.fillStyle=INK;ctx.strokeStyle='rgba(223,230,242,0.5)';for(let n=0;n*1/ADC<=T;n++){const t=n/ADC,x=X(t),y=284-slow(t)*52;ctx.beginPath();ctx.moveTo(x,284);ctx.lineTo(x,y);ctx.stroke();ctx.beginPath();ctx.arc(x,y,3,0,TAU);ctx.fill();}}
+// time ruler
+ctx.fillStyle=DIM;ctx.strokeStyle='rgba(223,230,242,0.5)';for(let k=0;k<=4;k++){const x=X(k*1e-6);ctx.beginPath();ctx.moveTo(Math.round(x)+.5,340);ctx.lineTo(Math.round(x)+.5,345);ctx.stroke();ctx.textAlign=k===0?'left':k===4?'right':'center';ctx.fillText(k+(k===4?' µs':''),x,360);}
+lv.textContent=(f/1e6).toFixed(1)+' MHz';
+const sw=ad>0?Math.round(ad*T*10)/10:0;
+let msg;
+if(ad<0.05e6)msg='Heterodyne = station: the difference is 0 MHz, the slow wave stands still. The station lands dead centre of the window.';
+else if(!inWin)msg='100.5 − '+(f/1e6).toFixed(1)+' = '+(d<0?'−':'')+Math.abs(d/1e6).toFixed(1)+' MHz. That is faster than 1.2 MHz: 2.4 million samples per second can\'t follow it. The filter cuts it off, and the station is outside the window.';
+else msg='100.5 − '+(f/1e6).toFixed(1)+' = '+(d<0?'−':'')+Math.abs(d/1e6).toFixed(1)+' MHz. The slow wave makes '+sw+' swings in 4 µs, the ADC takes '+Math.round(ADC/ad*10)/10+' samples per swing.'+(d<0?' The heterodyne is above the station, yet the slow wave looks the same as for a station below it. A second heterodyne shifted by a quarter swing tells the two apart.':'');
+st.textContent=msg;}
+lo.addEventListener('input',draw);
+new ResizeObserver(fit).observe(cv);
+})();
+</script>
+<script src="../assets/widget.js"></script>
+</body>
+</html>

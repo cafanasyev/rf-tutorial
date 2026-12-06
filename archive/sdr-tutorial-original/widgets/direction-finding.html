@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction finding: separating two signals on the same frequency</title>
+<link rel="stylesheet" href="../assets/theme.css">
+</head>
+<body class="widget">
+<h2 class="sr-only" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0">Simulation: an antenna array tries to separate two signals on the same frequency that arrive from different directions</h2>
+<div id="m" style="display:flex;gap:6px;margin:0 0 10px">
+<button data-m="0" style="flex:1;min-width:0">Beamforming</button>
+<button data-m="1" style="flex:1;min-width:0">MUSIC</button>
+</div>
+<div style="display:flex;align-items:center;gap:10px;margin:0 0 6px">
+<label for="n" style="font-size:14px;color:var(--text-secondary);white-space:nowrap;min-width:112px">Antennas</label>
+<input type="range" id="n" min="3" max="8" step="1" value="4" style="flex:1">
+<span id="nv" style="font-size:14px;font-weight:500;min-width:36px;text-align:right">4</span>
+</div>
+<div style="display:flex;align-items:center;gap:10px;margin:0 0 10px">
+<label for="s" style="font-size:14px;color:var(--text-secondary);white-space:nowrap;min-width:112px">Angle between</label>
+<input type="range" id="s" min="5" max="80" step="1" value="20" style="flex:1">
+<span id="sv" style="font-size:14px;font-weight:500;min-width:36px;text-align:right">20°</span>
+</div>
+<div id="c" style="display:flex;gap:6px;margin:0 0 12px">
+<button data-c="0" style="flex:1;min-width:0">Two transmitters</button>
+<button data-c="1" style="flex:1;min-width:0">B = reflection of A</button>
+</div>
+<canvas id="cv" role="img" aria-label="Fan plot of the direction spectrum seen by a straight-line antenna array, with the true directions of signals A and B marked" style="width:100%;max-width:360px;height:250px;display:block;margin:0 auto;border-radius:8px;background:#0b1026"></canvas>
+<div style="margin-top:10px"><span id="st" style="font-size:13px;padding:4px 10px;border-radius:var(--radius)">&nbsp;</span></div>
+<div style="font-size:12px;color:var(--text-muted);margin-top:8px">Simulation: same frequency, equal power, 10 dB SNR. A straight-line array can't tell front from back, so only the front half is shown. Dashed lines show where A and B really are; blue is what the array sees.</div>
+<script>
+(()=>{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),ns=document.getElementById('n'),ss=document.getElementById('s'),nv=document.getElementById('nv'),sv=document.getElementById('sv'),st=document.getElementById('st');
+const FF=getComputedStyle(document.body).fontFamily||'sans-serif';
+const L=128,SNR=10,TA=-25,K=2,G=361;
+let method=0,coh=0,N=4,sep=20,W=0,H=0,dpr=1,spec=new Float64Array(G),peaks=[];
+const ang=i=>(i-180)/2;
+let g2=null;function gn(){if(g2!==null){const v=g2;g2=null;return v;}let u=0;while(u===0)u=Math.random();const r=Math.sqrt(-2*Math.log(u)),a=6.283185307*Math.random();g2=r*Math.sin(a);return r*Math.cos(a);}
+function steer(th){const re=new Float64Array(N),im=new Float64Array(N),s=Math.sin(th);for(let n=0;n<N;n++){const ph=Math.PI*n*s;re[n]=Math.cos(ph);im[n]=Math.sin(ph);}return[re,im];}
+function jacobi(A,M){const V=new Float64Array(M*M);for(let i=0;i<M;i++)V[i*M+i]=1;
+for(let sw=0;sw<60;sw++){let off=0;for(let p=0;p<M;p++)for(let q=p+1;q<M;q++)off+=A[p*M+q]*A[p*M+q];if(off<1e-22)break;
+for(let p=0;p<M;p++)for(let q=p+1;q<M;q++){const apq=A[p*M+q];if(Math.abs(apq)<1e-18)continue;const th=(A[q*M+q]-A[p*M+p])/(2*apq),t=(th>=0?1:-1)/(Math.abs(th)+Math.sqrt(th*th+1)),c=1/Math.sqrt(t*t+1),s=t*c;
+for(let k=0;k<M;k++){const x=A[k*M+p],y=A[k*M+q];A[k*M+p]=c*x-s*y;A[k*M+q]=s*x+c*y;}
+for(let k=0;k<M;k++){const x=A[p*M+k],y=A[q*M+k];A[p*M+k]=c*x-s*y;A[q*M+k]=s*x+c*y;}
+for(let k=0;k<M;k++){const x=V[k*M+p],y=V[k*M+q];V[k*M+p]=c*x-s*y;V[k*M+q]=s*x+c*y;}}}
+const vals=new Float64Array(M);for(let i=0;i<M;i++)vals[i]=A[i*M+i];return{vals,V};}
+const dist=(a,b)=>Math.abs(a-b);
+function compute(){const thA=TA*Math.PI/180,thB=(TA+sep)*Math.PI/180;
+const[aAr,aAi]=steer(thA),[aBr,aBi]=steer(thB),sg=Math.sqrt(Math.pow(10,-SNR/10)/2);
+const Rr=new Float64Array(N*N),Ri=new Float64Array(N*N),xr=new Float64Array(N),xi=new Float64Array(N);
+const cc=0.9*Math.cos(1.1),cs=0.9*Math.sin(1.1);
+for(let l=0;l<L;l++){const sAr=gn()/Math.SQRT2,sAi=gn()/Math.SQRT2;let sBr,sBi;
+if(coh){sBr=sAr*cc-sAi*cs;sBi=sAr*cs+sAi*cc;}else{sBr=gn()/Math.SQRT2;sBi=gn()/Math.SQRT2;}
+for(let n=0;n<N;n++){xr[n]=aAr[n]*sAr-aAi[n]*sAi+aBr[n]*sBr-aBi[n]*sBi+sg*gn();xi[n]=aAr[n]*sAi+aAi[n]*sAr+aBr[n]*sBi+aBi[n]*sBr+sg*gn();}
+for(let i=0;i<N;i++)for(let j=0;j<N;j++){Rr[i*N+j]+=xr[i]*xr[j]+xi[i]*xi[j];Ri[i*N+j]+=xi[i]*xr[j]-xr[i]*xi[j];}}
+for(let k=0;k<N*N;k++){Rr[k]/=L;Ri[k]/=L;}
+const out=new Float64Array(G);
+if(method===0){for(let d=0;d<G;d++){const[ar,ai]=steer(ang(d)*Math.PI/180);let s=0;for(let i=0;i<N;i++){let tr=0,ti=0;for(let j=0;j<N;j++){tr+=Rr[i*N+j]*ar[j]-Ri[i*N+j]*ai[j];ti+=Rr[i*N+j]*ai[j]+Ri[i*N+j]*ar[j];}s+=ar[i]*tr+ai[i]*ti;}out[d]=Math.max(s/N,1e-12);}}
+else{const M=2*N,A=new Float64Array(M*M);for(let i=0;i<N;i++)for(let j=0;j<N;j++){A[i*M+j]=Rr[i*N+j];A[(i+N)*M+j+N]=Rr[i*N+j];A[i*M+j+N]=-Ri[i*N+j];A[(i+N)*M+j]=Ri[i*N+j];}
+const{vals,V}=jacobi(A,M),idx=[...Array(M).keys()].sort((p,q)=>vals[p]-vals[q]).slice(0,2*(N-K));
+for(let d=0;d<G;d++){const[ar,ai]=steer(ang(d)*Math.PI/180);let den=0;for(const c of idx){let dot=0;for(let i=0;i<N;i++)dot+=V[i*M+c]*ar[i]+V[(i+N)*M+c]*ai[i];den+=dot*dot;}out[d]=1/Math.max(den,1e-12);}}
+let mx=0;for(let d=0;d<G;d++)mx=Math.max(mx,out[d]);
+for(let d=0;d<G;d++)spec[d]=spec[d]*0.5+10*Math.log10(out[d]/mx)*0.5;
+const lim=method===0?6:15,at=d=>d<0||d>=G?-999:spec[d];peaks=[];
+for(let d=0;d<G;d++){const v=spec[d];if(v<-lim||v<at(d-1)||v<=at(d+1))continue;
+let lo1=v,lo2=v;for(let k=1;k<=30;k++){lo1=Math.min(lo1,at(d+k));lo2=Math.min(lo2,at(d-k));}
+if(v-lo1>=1&&v-lo2>=1)peaks.push(ang(d));}
+if(!peaks.length){let b=0;for(let d=1;d<G;d++)if(spec[d]>spec[b])b=d;peaks.push(ang(b));}}
+function status(){const tol=Math.max(3,sep*0.3),B=TA+sep;let ok=false;
+for(const p of peaks)for(const q of peaks)if(p!==q&&dist(p,TA)<=tol&&dist(q,B)<=tol)ok=true;
+let t,k;if(ok){t='Separated: two bearings, both right';k='s';}else if(peaks.length===1){t='Merged: looks like one transmitter';k='w';}else{t="Confused: bearings don't match the real directions";k='d';}
+st.textContent=t;st.style.background=k==='s'?'var(--bg-success)':k==='w'?'var(--bg-warning)':'var(--bg-danger)';st.style.color=k==='s'?'var(--text-success)':k==='w'?'var(--text-warning)':'var(--text-danger)';}
+function draw(){const w=W,h=H,cx=w/2,cy=h-34,R=Math.min(w/2-30,h-62),D=method===0?30:40;
+ctx.fillStyle='#0b1026';ctx.fillRect(0,0,w,h);ctx.strokeStyle='rgba(255,255,255,0.1)';ctx.lineWidth=1;
+for(let k=1;k<=3;k++){ctx.beginPath();ctx.arc(cx,cy,R*k/3,-Math.PI,0);ctx.stroke();}
+for(let d=-90;d<=90;d+=30){const t=d*Math.PI/180;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+R*Math.sin(t),cy-R*Math.cos(t));ctx.stroke();}
+ctx.font='11px '+FF;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='rgba(223,230,242,0.6)';
+for(const d of[-60,-30,0,30,60]){const t=d*Math.PI/180;ctx.fillText(d+'°',cx+(R+14)*Math.sin(t),cy-(R+14)*Math.cos(t));}
+const ray=(deg,col,lab)=>{const t=deg*Math.PI/180;ctx.setLineDash([5,4]);ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+R*Math.sin(t),cy-R*Math.cos(t));ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=col;ctx.font='500 13px '+FF;ctx.fillText(lab,cx+(R+27)*Math.sin(t),cy-(R+27)*Math.cos(t));};
+ray(TA,'#f2c14e','A');ray(TA+sep,coh?'#f0997b':'#5dcaa5','B');
+const pt=(a,v)=>{const rr=R*Math.max(0,Math.min(1,(v+D)/D)),t=a*Math.PI/180;return[cx+rr*Math.sin(t),cy-rr*Math.cos(t)];};
+ctx.beginPath();ctx.moveTo(cx,cy);for(let d=0;d<G;d++){const[x,y]=pt(ang(d),spec[d]);ctx.lineTo(x,y);}ctx.closePath();
+ctx.fillStyle='rgba(143,211,255,0.16)';ctx.fill();ctx.strokeStyle='#8fd3ff';ctx.lineWidth=1.75;ctx.stroke();
+for(const p of peaks){const[x,y]=pt(p,spec[Math.round(p*2+180)]);ctx.beginPath();ctx.arc(x,y,3.5,0,2*Math.PI);ctx.fillStyle='#ffffff';ctx.fill();}
+const sp=Math.min(10,90/N);for(let n=0;n<N;n++){ctx.beginPath();ctx.arc(cx+(n-(N-1)/2)*sp,cy+12,3,0,2*Math.PI);ctx.fillStyle='#dfe6f2';ctx.fill();}
+ctx.fillStyle='rgba(223,230,242,0.6)';ctx.font='11px '+FF;ctx.fillText('antenna array',cx,cy+26);}
+function init(){const w=Math.min(360,Math.round(cv.clientWidth)||340);if(w===W)return;W=w;H=Math.round(w/2+70);dpr=window.devicePixelRatio||1;cv.style.height=H+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);draw();}
+function seg(id,attr,v){[...document.querySelectorAll('#'+id+' button')].forEach(b=>{const on=+b.dataset[attr]===v;b.style.background=on?'var(--bg-accent)':'';b.style.borderColor=on?'var(--border-accent)':'';b.style.color=on?'var(--text-accent)':'';});}
+function fresh(){spec.fill(0);peaks=[];for(let i=0;i<4;i++)compute();status();draw();}
+document.querySelectorAll('#m button').forEach(b=>b.addEventListener('click',()=>{method=+b.dataset.m;seg('m','m',method);fresh();}));
+document.querySelectorAll('#c button').forEach(b=>b.addEventListener('click',()=>{coh=+b.dataset.c;seg('c','c',coh);fresh();}));
+ns.addEventListener('input',()=>{N=+ns.value;nv.textContent=N;fresh();});
+ss.addEventListener('input',()=>{sep=+ss.value;sv.textContent=sep+'°';fresh();});
+let last=0,fc=0;function frame(t){requestAnimationFrame(frame);if(t-last<180||!W)return;last=t;compute();draw();if(++fc%3===0)status();}
+seg('m','m',0);seg('c','c',0);new ResizeObserver(init).observe(cv);init();fresh();requestAnimationFrame(frame);
+})();
+</script>
+<script src="../assets/widget.js"></script>
+</body>
+</html>

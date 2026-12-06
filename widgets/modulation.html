@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modulation: how a radio wave carries sound</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<script src="../assets/motion.js"></script>
+</head>
+<body class="widget">
+<h2 class="sr-only" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0">A transmitter puts sound into its wave by changing either the strength of the wave (AM) or its rhythm (FM)</h2>
+<canvas id="cv" role="img" aria-label="Top: the sound from the microphone. Bottom: the radio wave the transmitter sends, changed by that sound" style="width:100%;height:250px;display:block;border-radius:8px;background:var(--scope-bg)"></canvas>
+<div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+<label for="snd" style="font-size:14px;color:var(--text-secondary);white-space:nowrap">Sound</label>
+<input id="snd" type="range" min="0" max="2" step="1" value="1" style="flex:1;min-width:0;height:36px">
+<span id="sv" style="font-size:14px;font-weight:500;min-width:96px;text-align:right">low note</span>
+</div>
+<div style="display:flex;gap:8px;margin-top:6px">
+<button id="am" aria-pressed="false" style="flex:1;min-width:0;min-height:40px">AM: strength</button>
+<button id="fm" aria-pressed="true" style="flex:1;min-width:0;min-height:40px;background:var(--bg-accent)">FM: rhythm</button>
+</div>
+<div id="st" style="font-size:14px;color:var(--text-secondary);margin-top:8px;min-height:84px"></div>
+<div style="font-size:13px;color:var(--text-muted);margin-top:4px">Simulation, drawn far slower than real. During one swing of a 1 kHz note, a 100.5 MHz wave makes 100,500 swings.</div>
+<script>
+(()=>{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),snd=document.getElementById('snd'),sv=document.getElementById('sv'),bam=document.getElementById('am'),bfm=document.getElementById('fm'),st=document.getElementById('st');
+const FF=getComputedStyle(document.body).fontFamily||'sans-serif',TAU=Math.PI*2,H=250,CAR=26,DEV=15;
+const DIM=scope('dim'),GRID=scope('grid'),SIG=scope('signal'),PRB=scope('probe');
+const NOTES=[0,1.5,4],NAMES=['silence','low note','high note'],HZ=[0,200,2000];
+let mode='fm',cw=0;
+function fit(){const w=Math.round(cv.clientWidth)||360,d=window.devicePixelRatio||1;cw=w;cv.width=Math.round(w*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw();}
+function plot(yc,a,fn,col,dash){const L=10,R=cw-10,M=Math.max(600,(R-L)*4);ctx.strokeStyle=col;ctx.lineWidth=1.3;if(dash)ctx.setLineDash([5,4]);ctx.beginPath();
+for(let i=0;i<=M;i++){const t=i/M,y=yc-fn(t)*a,x=L+t*(R-L);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1;}
+function draw(){if(!cw)return;const k=+snd.value,fm=NOTES[k],m=t=>fm?Math.cos(TAU*fm*t):0;
+ctx.fillStyle=scope('bg');ctx.fillRect(0,0,cw,H);ctx.font='13px '+FF;ctx.textAlign='left';
+const axis=y=>{ctx.strokeStyle=GRID;ctx.beginPath();ctx.moveTo(10,y+.5);ctx.lineTo(cw-10,y+.5);ctx.stroke();};
+ctx.fillStyle=PRB;ctx.fillText('sound from the microphone',10,18);axis(52);plot(52,24,m,PRB);
+ctx.fillStyle=SIG;ctx.fillText(mode==='am'?'radio wave: strength follows the sound':'radio wave: rhythm follows the sound',10,100);axis(170);
+if(mode==='am'){const env=t=>(1+0.7*m(t))/1.7;plot(170,62,t=>env(t)*Math.cos(TAU*CAR*t),SIG);plot(170,62,env,'rgba(242,193,78,0.7)',true);}
+else plot(170,62,t=>Math.cos(TAU*CAR*t+(fm?DEV/fm*Math.sin(TAU*fm*t):0)),SIG);
+sv.textContent=NAMES[k];
+let s;
+if(!fm)s='Silence: the transmitter sends a plain, even wave. A receiver can tell that the station is there, but there is nothing to hear.';
+else if(mode==='am')s='AM (amplitude modulation): the strength of the wave follows the sound. A '+NAMES[k]+' ('+HZ[k]+' Hz) makes it grow and shrink '+HZ[k]+' times per second. Airband radio, which pilots use on 118–137 MHz, still works this way.';
+else s='FM (frequency modulation): the rhythm of the wave follows the sound. Where the sound goes up, the swings crowd together; where it goes down, they spread out. On a station at 100.5 MHz the loudest sound pushes the frequency between 100.425 and 100.575 MHz. A '+NAMES[k]+' ('+HZ[k]+' Hz) does that '+HZ[k]+' times per second.';
+st.textContent=s;}
+function setMode(m){mode=m;bam.setAttribute('aria-pressed',m==='am');bfm.setAttribute('aria-pressed',m==='fm');bam.style.background=m==='am'?'var(--bg-accent)':'';bfm.style.background=m==='fm'?'var(--bg-accent)':'';draw();}
+bam.addEventListener('click',()=>setMode('am'));bfm.addEventListener('click',()=>setMode('fm'));snd.addEventListener('input',draw);
+new ResizeObserver(fit).observe(cv);
+})();
+</script>
+<script src="../assets/widget.js"></script>
+</body>
+</html>

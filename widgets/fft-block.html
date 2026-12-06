@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FFT size: cut a block, get its frequencies</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<script src="../assets/motion.js"></script>
+</head>
+<body class="widget">
+<h2 class="sr-only" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0">A block is cut from a sample stream and split into frequencies; the FFT size trades frequency detail for time detail</h2>
+<div id="seg" style="display:flex;gap:6px;margin:0 0 10px"></div>
+<canvas id="cv" role="img" aria-label="A 4-second sample stream with a highlighted block, and the bins of that block" style="width:100%;height:300px;display:block;border-radius:8px;background:var(--scope-bg)"></canvas>
+<div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+<label for="pos" style="font-size:14px;color:var(--text-secondary);white-space:nowrap">Position</label>
+<input id="pos" type="range" min="0" max="1" step="0.001" value="0.08" style="flex:1;min-width:0;height:36px">
+<button id="play" aria-pressed="false" style="min-height:36px;padding:4px 14px">Play</button>
+</div>
+<div id="st" style="font-size:14px;color:var(--text-secondary);margin-top:6px;min-height:21px"></div>
+<div style="font-size:13px;color:var(--text-muted);margin-top:4px">Simulation. The stream holds a 5 Hz and a 7 Hz wave, plus a short 25 Hz burst. A wave that falls between two bins also shows a little in the bins next to them.</div>
+<script>
+(()=>{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),pos=document.getElementById('pos'),st=document.getElementById('st'),seg=document.getElementById('seg'),pb=document.getElementById('play');
+const FF=getComputedStyle(document.body).fontFamily||'sans-serif',TAU=Math.PI*2,H=300,FS=100,LEN=400;
+const DIM=scope('dim'),GRID=scope('grid'),SIG=scope('signal'),PRB=scope('probe');
+let seed=7;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647-0.5);
+const S=[];for(let n=0;n<LEN;n++){const t=n/FS;S.push(0.8*Math.sin(TAU*5*t)+0.6*Math.sin(TAU*7*t+1)+(t>2.2&&t<2.6?0.9*Math.sin(TAU*25*t):0)+0.08*rnd());}
+const NS=[16,32,64,128,256];let N=64,cw=0;
+seg.innerHTML=NS.map(v=>`<button data-n="${v}" style="flex:1;min-width:0;min-height:36px;padding:4px 2px">${v}</button>`).join('');
+const btns=[...seg.querySelectorAll('button')];
+function sel(v){N=v;btns.forEach(b=>{const on=+b.dataset.n===v;b.setAttribute('aria-pressed',on);b.style.background=on?'var(--bg-accent)':'';b.style.borderColor=on?'var(--border-accent)':'';b.style.color=on?'var(--text-accent)':'';});draw();}
+function fit(){const w=Math.round(cv.clientWidth)||360,d=window.devicePixelRatio||1;cw=w;cv.width=Math.round(w*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw();}
+function draw(){if(!cw)return;const start=Math.round(+pos.value*(LEN-N)),pad=10,top=92,xs=n=>pad+n*(cw-2*pad)/(LEN-1),ys=v=>top/2+4-v*top/5.2;
+ctx.fillStyle=scope('bg');ctx.fillRect(0,0,cw,H);ctx.font='13px '+FF;
+ctx.fillStyle='rgba(143,211,255,0.10)';ctx.fillRect(xs(start),4,xs(start+N-1)-xs(start),top);
+ctx.strokeStyle='rgba(143,211,255,0.6)';ctx.strokeRect(xs(start)+.5,4.5,xs(start+N-1)-xs(start),top-1);
+ctx.strokeStyle='rgba(223,230,242,0.3)';ctx.beginPath();S.forEach((v,n)=>n?ctx.lineTo(xs(n),ys(v)):ctx.moveTo(xs(n),ys(v)));ctx.stroke();
+ctx.strokeStyle=SIG;ctx.lineWidth=1.5;ctx.beginPath();for(let n=start;n<start+N;n++)n>start?ctx.lineTo(xs(n),ys(S[n])):ctx.moveTo(xs(n),ys(S[n]));ctx.stroke();ctx.lineWidth=1;
+ctx.fillStyle=DIM;ctx.textAlign='left';ctx.fillText('stream, 4 s',pad,top+18);ctx.textAlign='center';ctx.fillText('burst',xs(240),top+18);
+const df=FS/N,y0=H-24,sh=y0-top-44,xf=f=>pad+f*(cw-2*pad)/50;
+ctx.strokeStyle=GRID;for(let f=0;f<=50;f+=10){ctx.beginPath();ctx.moveTo(xf(f)+.5,top+30);ctx.lineTo(xf(f)+.5,y0);ctx.stroke();ctx.textAlign=f===0?'left':f===50?'right':'center';ctx.fillStyle=DIM;ctx.fillText(f+' Hz',xf(f),H-8);}
+const block=S.slice(start,start+N);
+for(let k=0;k<=N/2;k++){let re=0,im=0;for(let n=0;n<N;n++){re+=block[n]*Math.cos(TAU*k*n/N);im-=block[n]*Math.sin(TAU*k*n/N);}
+const a=Math.min(1.1,Math.hypot(re,im)*2/N),x0=Math.max(pad,xf((k-.5)*df)),x1=Math.min(cw-pad,xf((k+.5)*df));ctx.fillStyle=SIG;ctx.fillRect(x0+.5,y0-a/1.1*sh,Math.max(1,x1-x0-1),a/1.1*sh);}
+ctx.fillStyle=PRB;ctx.textAlign='center';for(const f of [5,7,25])ctx.fillRect(xf(f)-1,top+30,2,6);
+st.textContent=`Block ${N} samples = ${N*10} ms · each bin ${+df.toFixed(2)} Hz wide`;}
+btns.forEach(b=>b.addEventListener('click',()=>sel(+b.dataset.n)));
+pos.addEventListener('input',draw);
+let raf=0;function tick(){pos.value=(+pos.value+0.0025)%1;draw();raf=requestAnimationFrame(tick);}
+pb.addEventListener('click',()=>{const on=pb.getAttribute('aria-pressed')!=='true';pb.setAttribute('aria-pressed',on);pb.textContent=on?'Stop':'Play';pb.style.background=on?'var(--bg-accent)':'';if(on)tick();else cancelAnimationFrame(raf);});
+new ResizeObserver(fit).observe(cv);sel(64);
+})();
+</script>
+<script src="../assets/widget.js"></script>
+</body>
+</html>

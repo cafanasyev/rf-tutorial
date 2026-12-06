@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. SDR hardware comparison</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<style>.page { max-width: 1200px; } .page .narrow { max-width: 760px; }</style>
+</head>
+<body>
+<main class="page">
+<nav class="nav"><a href="03-direction-finding.html">← 3. Direction finding</a><a href="../index.html">All lessons →</a></nav>
+<div class="narrow">
+<h1>4. SDR hardware comparison</h1>
+<p class="lede">26 SDRs and spectrum analyzers, from a $35 dongle to a $30,000 research radio. Tap a column name to sort.</p>
+<p>Prices checked 2 Dec 2026, without tax or shipping. EUR prices converted at 1.16 USD. Bandwidth = widest slice of spectrum seen at once. ADC bits = native; real dynamic range is lower. <a href="../data/sdr_comparison.csv" download>Download as CSV</a>.</p>
+</div>
+<div class="table-wrap">
+<table id="sdr"><thead><tr><th class="sortable" data-type="text">Model</th><th class="sortable" data-type="text">Type</th><th class="sortable" data-type="num" aria-sort="ascending">Price, USD ≈</th><th class="sortable" data-type="num">Bandwidth, MHz</th><th class="sortable" data-type="num">ADC bits</th><th>Frequency range</th><th>Transmit</th><th>RX × TX</th><th style="min-width:260px">Notes</th><th>Price as listed</th><th>Source</th></tr></thead><tbody>
+<tr><td><strong>RTL-SDR Blog V3</strong></td><td>Receiver</td><td class="num" data-v="35">$35</td><td class="num" data-v="2.4">2.4</td><td class="num" data-v="8">8</td><td>24–1766 MHz (+0.5–28.8 MHz direct sampling)</td><td>No</td><td style="white-space:nowrap">1 × 0</td><td>Cheapest decent starter. 1 ppm TCXO. HF through direct sampling is weak.</td><td>$34.95–39.95, rtl-sdr.com</td><td><a href="https://www.rtl-sdr.com/buy-rtl-sdr-dvb-t-dongles/">rtl-sdr.com</a></td></tr>
+<tr><td><strong>RTL-SDR Blog V4L (Lite)</strong></td><td>Receiver</td><td class="num" data-v="38">$38</td><td class="num" data-v="2.4">2.4</td><td class="num" data-v="8">8</td><td>0.5–1766 MHz (HF via upconverter)</td><td>No</td><td style="white-space:nowrap">1 × 0</td><td>Replaces the V4, which reached end of life in May 2026 (its tuner chip is gone). Limited run, needs the RTL-SDR Blog driver, less input filtering than the V4.</td><td>$37.95, rtl-sdr.com</td><td><a href="https://www.rtl-sdr.com/rtl-sdr-blog-v4-end-of-line/">rtl-sdr.com</a></td></tr>
+<tr><td><strong>Airspy Mini</strong></td><td>Receiver</td><td class="num" data-v="99">$99</td><td class="num" data-v="6">6</td><td class="num" data-v="12">12</td><td>24–1700 MHz</td><td>No</td><td style="white-space:nowrap">1 × 0</td><td>Compact step up from RTL-SDR for VHF/UHF.</td><td>$99 list, Airspy</td><td><a href="https://www.rtl-sdr.com/airspy-2026-summer-sale-20-off-all-airspy-products/">rtl-sdr.com</a></td></tr>
+<tr><td><strong>SDRplay RSP1B</strong></td><td>Receiver</td><td class="num" data-v="133">$133</td><td class="num" data-v="10">10</td><td class="num" data-v="14">14</td><td>1 kHz–2 GHz</td><td>No</td><td style="white-space:nowrap">1 × 0</td><td>Best budget all-rounder. 14 bits only up to about 6 MS/s, fewer at the full 10 MHz. AM/FM notch filters.</td><td>$133 ex tax, SDRplay</td><td><a href="https://sdrplay.com/rsp1b">sdrplay.com</a></td></tr>
+<tr><td><strong>Airspy R2</strong></td><td>Receiver</td><td class="num" data-v="169">$169</td><td class="num" data-v="10">10</td><td class="num" data-v="12">12</td><td>24–1700 MHz</td><td>No</td><td style="white-space:nowrap">1 × 0</td><td>Like the Mini, but 10 MHz wide.</td><td>$169 list, Airspy</td><td><a href="https://www.rtl-sdr.com/airspy-2026-summer-sale-20-off-all-airspy-products/">rtl-sdr.com</a></td></tr>
+<tr><td><strong>Airspy HF+ Discovery</strong></td><td>Receiver</td><td class="num" data-v="169">$169</td><td class="num" data-v="0.66">0.66</td><td class="num" data-v="18">18</td><td>0.5 kHz–31 MHz, 60–260 MHz</td><td>No</td><td style="white-space:nowrap">1 × 0</td><td>Best low-cost HF/VHF dynamic range (16+ effective bits), built-in preselectors. Narrow, no UHF.</td><td>$169 list, Airspy</td><td><a href="https://www.rtl-sdr.com/airspy-2026-summer-sale-20-off-all-airspy-products/">rtl-sdr.com</a></td></tr>
+<tr><td><strong>Pluto+ (Chinese clone)</strong></td><td>Transceiver</td><td class="num" data-v="210">$210</td><td class="num" data-v="56">56</td><td class="num" data-v="12">12</td><td>70 MHz–6 GHz</td><td>Full duplex</td><td style="white-space:nowrap">2 × 2</td><td>Unofficial Pluto derivative with Ethernet and 2×2. Quality varies by seller; 56 MHz and 6 GHz rely on an unofficial chip mode.</td><td>~$180–250, eBay sellers</td><td><a href="https://www.ebay.de/itm/256630697235">ebay</a></td></tr>
+<tr><td><strong>ADALM-Pluto</strong></td><td>Transceiver</td><td class="num" data-v="230">$230</td><td class="num" data-v="20">20</td><td class="num" data-v="12">12</td><td>325 MHz–3.8 GHz (unlockable to 70 MHz–6 GHz)</td><td>Full duplex</td><td style="white-space:nowrap">1 × 1</td><td>Analog Devices learning board. Little input filtering. 56 MHz only with an unofficial unlock.</td><td>$229.86, DigiKey</td><td><a href="https://www.digikey.com/en/videos/a/analog-devices/the-adalm-pluto">digikey.com</a></td></tr>
+<tr><td><strong>SDRplay RSPdx-R2</strong></td><td>Receiver</td><td class="num" data-v="235">$235</td><td class="num" data-v="10">10</td><td class="num" data-v="14">14</td><td>1 kHz–2 GHz</td><td>No</td><td style="white-space:nowrap">1 × 0</td><td>3 antenna inputs, better below 2 MHz (HDR mode). Strong pick for weak-signal listening.</td><td>$235 ex tax, SDRplay</td><td><a href="https://www.sdrplay.com/2024/05/10/">sdrplay.com</a></td></tr>
+<tr><td><strong>SDRplay RSPduo</strong></td><td>Receiver</td><td class="num" data-v="279">$279</td><td class="num" data-v="10">10</td><td class="num" data-v="14">14</td><td>1 kHz–2 GHz</td><td>No</td><td style="white-space:nowrap">2 × 0</td><td>Two tuners: 10 MHz on one, or about 2 MHz each on both at once.</td><td>£214 ex VAT, SDRplay</td><td><a href="https://www.sdrplay.com/rspduo/">sdrplay.com</a></td></tr>
+<tr><td><strong>HackRF One</strong></td><td>Transceiver</td><td class="num" data-v="340">$340</td><td class="num" data-v="20">20</td><td class="num" data-v="8">8</td><td>1 MHz–6 GHz</td><td>Half duplex</td><td style="white-space:nowrap">1 × 1, not at once</td><td>Being retired; major shops now sell the HackRF Pro instead. Many clones. Wide but rough receiver.</td><td>$339.95 last retail, SparkFun</td><td><a href="https://www.sparkfun.com/hackrf-one.html">sparkfun.com</a></td></tr>
+<tr><td><strong>LimeSDR Mini 2.0</strong></td><td>Transceiver</td><td class="num" data-v="399">$399</td><td class="num" data-v="30">30</td><td class="num" data-v="12">12</td><td>10 MHz–3.5 GHz</td><td>Full duplex</td><td style="white-space:nowrap">1 × 1</td><td>Open hardware. 30.72 MS/s (40 MHz RF filter). About $500 at distributors.</td><td>$399, Crowd Supply</td><td><a href="https://crowdsupply.com/lime-micro/limesdr-mini-2">crowdsupply.com</a></td></tr>
+<tr><td><strong>HackRF Pro</strong></td><td>Transceiver</td><td class="num" data-v="400">$400</td><td class="num" data-v="20">20</td><td class="num" data-v="8">8</td><td>100 kHz–6 GHz</td><td>Half duplex</td><td style="white-space:nowrap">1 × 1, not at once</td><td>HackRF One successor: TCXO, better RF. 16-bit mode only at low sample rates; 40 MS/s in 4-bit mode.</td><td>$400, SparkFun</td><td><a href="https://www.sparkfun.com/hackrf-pro.html">sparkfun.com</a></td></tr>
+<tr><td><strong>bladeRF 2.0 micro xA4</strong></td><td>Transceiver</td><td class="num" data-v="540">$540</td><td class="num" data-v="56">56</td><td class="num" data-v="12">12</td><td>47 MHz–6 GHz (RX from 70 MHz)</td><td>Full duplex</td><td style="white-space:nowrap">2 × 2</td><td>MIMO over USB 3.0. Small FPGA (49 kLE). Can lock to a 10 MHz reference.</td><td>$540, Nuand</td><td><a href="https://www.nuand.com/product-category/kits">nuand.com</a></td></tr>
+<tr><td><strong>ANTSDR E200 (AD9361)</strong></td><td>Transceiver</td><td class="num" data-v="549">$549</td><td class="num" data-v="56">56</td><td class="num" data-v="12">12</td><td>70 MHz–6 GHz</td><td>Full duplex</td><td style="white-space:nowrap">2 × 2</td><td>Gigabit Ethernet, Zynq FPGA, runs USRP (UHD) software. AD9363 version: $329, 325 MHz–3.8 GHz.</td><td>$549 board, Crowd Supply</td><td><a href="https://www.crowdsupply.com/microphase-technology/antsdr-e200">crowdsupply.com</a></td></tr>
+<tr><td><strong>KrakenSDR</strong></td><td>Receiver</td><td class="num" data-v="750">$750</td><td class="num" data-v="2.4">2.4</td><td class="num" data-v="8">8</td><td>24–1766 MHz</td><td>No</td><td style="white-space:nowrap">5 × 0</td><td>Five RTL-SDR channels on one clock: direction finding, passive radar.</td><td>$750, rtl-sdr.com</td><td><a href="https://www.rtl-sdr.com/buy-rtl-sdr-dvb-t-dongles/">rtl-sdr.com</a></td></tr>
+<tr><td><strong>bladeRF 2.0 micro xA9</strong></td><td>Transceiver</td><td class="num" data-v="860">$860</td><td class="num" data-v="56">56</td><td class="num" data-v="12">12</td><td>47 MHz–6 GHz (RX from 70 MHz)</td><td>Full duplex</td><td style="white-space:nowrap">2 × 2</td><td>Same radio as the xA4, much bigger FPGA (301 kLE) for on-board processing.</td><td>$860, Nuand</td><td><a href="https://nuand.com/shop">nuand.com</a></td></tr>
+<tr><td><strong>Harogic SAN-60</strong></td><td>Spectrum analyzer</td><td class="num" data-v="2202">$2,202</td><td class="num" data-v="50">50</td><td class="num" data-v="">—</td><td>9 kHz–6 GHz</td><td>No</td><td style="white-space:nowrap">1 × 0</td><td>Budget USB real-time analyzer. 100 MHz factory option. ADC bits not published.</td><td>€1,898 ex VAT, eleshop.eu</td><td><a href="https://eleshop.eu/harogic-san-60-usb-spectrum-analyser.html">eleshop.eu</a></td></tr>
+<tr><td><strong>USRP B210</strong></td><td>Transceiver</td><td class="num" data-v="2387">$2,387</td><td class="num" data-v="56">56</td><td class="num" data-v="12">12</td><td>70 MHz–6 GHz</td><td>Full duplex</td><td style="white-space:nowrap">2 × 2</td><td>Industry standard (UHD driver). Board only; GPSDO and case extra.</td><td>$2,387, Ettus</td><td><a href="https://www.ettus.com/all-products/UB210-KIT/">ettus.com</a></td></tr>
+<tr><td><strong>Aaronia SPECTRAN V6 ECO 100XA-6</strong></td><td>Spectrum analyzer</td><td class="num" data-v="3284">$3,284</td><td class="num" data-v="44">44</td><td class="num" data-v="16">16</td><td>9 kHz–6 GHz (opt. 7.25 GHz)</td><td>No</td><td style="white-space:nowrap">1 × 0</td><td>Entry Aaronia. RTSA-Suite PRO software; plugins for GNU Radio and SDR++.</td><td>€2,830.95 ex VAT, The Debug Store</td><td><a href="https://thedebugstore.com/en-fi/collections/aaronia-ag-spectrum-analysers">thedebugstore.com</a></td></tr>
+<tr><td><strong>Aaronia SPECTRAN V6 PLUS 250XA-6</strong></td><td>Spectrum analyzer</td><td class="num" data-v="4595">$4,595</td><td class="num" data-v="80">80</td><td class="num" data-v="16">16</td><td>10 MHz–6 GHz (opt. 8 GHz)</td><td>Option</td><td style="white-space:nowrap">1 × 0 (TX option)</td><td>120 MHz option. Distributor Meilhaus lists the PLUS series as end of life.</td><td>€3,960.95 ex VAT, The Debug Store</td><td><a href="https://thedebugstore.com/en-lt/collections/aaronia-ag-spectrum-analysers">thedebugstore.com</a></td></tr>
+<tr><td><strong>Signal Hound BB60D</strong></td><td>Spectrum analyzer</td><td class="num" data-v="4950">$4,950</td><td class="num" data-v="27">27</td><td class="num" data-v="">—</td><td>9 kHz–6 GHz</td><td>No</td><td style="white-space:nowrap">1 × 0</td><td>Preselector filters 130 MHz–6 GHz. Spike software. ADC bits not published.</td><td>$4,950–5,450, Signal Hound</td><td><a href="https://signalhound.com/product-category/cal-cert-190">signalhound.com</a></td></tr>
+<tr><td><strong>Aaronia SPECTRAN V6 ECO 100XA-18</strong></td><td>Spectrum analyzer</td><td class="num" data-v="8731">$8,731</td><td class="num" data-v="60">60</td><td class="num" data-v="16">16</td><td>9 kHz–18 GHz</td><td>No</td><td style="white-space:nowrap">1 × 0</td><td>Like the ECO 100XA-6, but up to 18 GHz.</td><td>€7,526.95 ex VAT, The Debug Store</td><td><a href="https://thedebugstore.com/en-fi/collections/aaronia-ag-spectrum-analysers">thedebugstore.com</a></td></tr>
+<tr><td><strong>USRP X310</strong></td><td>Transceiver</td><td class="num" data-v="11462">$11,462</td><td class="num" data-v="160">160</td><td class="num" data-v="14">14</td><td>DC–6 GHz (set by daughterboards)</td><td>Full duplex</td><td style="white-space:nowrap">2 × 2</td><td>Motherboard only: daughterboards cost extra. 10 GbE and PCIe.</td><td>$11,462, NI</td><td><a href="https://www.ni.com/en/shop/hardware/software-defined-radios/model-usrp-x310">ni.com</a></td></tr>
+<tr><td><strong>Aaronia SPECTRAN V6 PLUS 2000XA-6</strong></td><td>Spectrum analyzer</td><td class="num" data-v="12512">$12,512</td><td class="num" data-v="160">160</td><td class="num" data-v="16">16</td><td>10 MHz–6 GHz (opt. 8 GHz)</td><td>Yes (120 MHz)</td><td style="white-space:nowrap">2 × 1</td><td>245 MHz option. Analyzers with 160 MHz or more of real-time bandwidth face export restrictions. Meilhaus lists it as end of life.</td><td>€10,785.95 ex VAT, The Debug Store</td><td><a href="https://thedebugstore.com/en-lt/collections/aaronia-ag-spectrum-analysers">thedebugstore.com</a></td></tr>
+<tr><td><strong>USRP X410</strong></td><td>Transceiver</td><td class="num" data-v="29950">$29,950</td><td class="num" data-v="400">400</td><td class="num" data-v="12">12</td><td>1 MHz–7.2 GHz</td><td>Full duplex</td><td style="white-space:nowrap">4 × 4</td><td>GPS-disciplined OCXO included. Research-grade.</td><td>$29,950, Ettus</td><td><a href="https://ettus.com/products/usrp-x-series">ettus.com</a></td></tr>
+</tbody></table>
+</div>
+<div class="narrow">
+<h2>What stands out</h2>
+<ul>
+<li><strong>RTL-SDR Blog V4 is no longer made.</strong> Production ended in May 2026 because its tuner chip is no longer produced. Buy the V4L or the V3 instead.</li>
+<li><strong>HackRF One is being replaced.</strong> Shops now list it as retired and point buyers to the HackRF Pro ($400): better RF and a TCXO, but it still records 8-bit samples at 20 MS/s, and gets 16-bit only at low sample rates.</li>
+<li><strong>Best value for weak signals below 2 GHz:</strong> SDRplay RSPdx-R2 ($235) or RSP1B ($133), both 14-bit. Choose the Airspy HF+ Discovery only if you stay below 260 MHz.</li>
+<li><strong>For 2.4 or 5.8 GHz</strong> you need a 12-bit transceiver: bladeRF, ANTSDR E200 or USRP B210. They see 56 MHz at once but filter the input less than SDRplay or Airspy.</li>
+<li><strong>Aaronia, Harogic and Signal Hound are spectrum analyzers, a different class.</strong> They are calibrated and real-time, filter the input well, and come with professional software, at about 10–50 times the price of a hobby SDR. The Harogic SAN-60 (about €1,900 before VAT) is the cheapest way in; for Aaronia, the ECO line is the current entry, and Meilhaus already lists the V6 PLUS series as end of life.</li>
+<li><strong>Export rules:</strong> analyzers with 160 MHz or more of real-time bandwidth face export restrictions (see the 2000XA-6 row). This matters if the device has to cross a border.</li>
+</ul>
+<div class="sources">
+<p>More sources for the notes above:</p>
+<ul>
+<li><a href="https://circuitdigest.com/news/the-30-sdr-is-disappearing-as-the-tv-tuner-chips-inside-rtl-sdr-dongles-go-end-of-life">The $30 SDR is disappearing — CircuitDigest</a></li>
+<li><a href="https://core-electronics.com.au/great-scott-gadgets-hackrf-one-software-defined-radio.html">HackRF One, retired product — Core Electronics</a></li>
+<li><a href="https://www.sparkfun.com/hackrf-pro.html">HackRF Pro — SparkFun</a></li>
+<li><a href="https://meilhaus.com/en/products/spectran-v6-x">SPECTRAN V6 PLUS (EOL) — Meilhaus</a></li>
+<li>Each table row links to where its price came from.</li>
+</ul>
+</div>
+</div>
+<nav class="nav" style="margin-top:32px"><a href="03-direction-finding.html">← 3. Direction finding</a><a href="../index.html">All lessons →</a></nav>
+</main>
+<script>
+(function () {
+  var table = document.getElementById('sdr');
+  var heads = table.querySelectorAll('th.sortable');
+  heads.forEach(function (th) {
+    th.addEventListener('click', function () {
+      var idx = Array.prototype.indexOf.call(th.parentNode.children, th);
+      var asc = th.getAttribute('aria-sort') !== 'ascending';
+      heads.forEach(function (h) { h.removeAttribute('aria-sort'); });
+      th.setAttribute('aria-sort', asc ? 'ascending' : 'descending');
+      var isNum = th.dataset.type === 'num';
+      var rows = Array.prototype.slice.call(table.tBodies[0].rows);
+      rows.sort(function (a, b) {
+        var x = a.cells[idx], y = b.cells[idx];
+        if (isNum) {
+          var xv = x.dataset.v === '' ? null : parseFloat(x.dataset.v);
+          var yv = y.dataset.v === '' ? null : parseFloat(y.dataset.v);
+          if (xv === null) return 1;
+          if (yv === null) return -1;
+          return asc ? xv - yv : yv - xv;
+        }
+        return asc ? x.textContent.localeCompare(y.textContent) : y.textContent.localeCompare(x.textContent);
+      });
+      rows.forEach(function (r) { table.tBodies[0].appendChild(r); });
+    });
+  });
+})();
+</script>
+</body>
+</html>
