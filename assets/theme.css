@@ -31,6 +31,11 @@
   --scope-probe: #f2c14e;
   --scope-pos: #5fd47a;
   --scope-neg: #f08080;
+  /* The stations of lesson 2 (100.5, 100.7 and 99.6 MHz) and the noise: one colour each, in every simulator. */
+  --scope-st1: #8fd3ff;
+  --scope-st2: #c3a6ff;
+  --scope-st3: #5fd47a;
+  --scope-noise: #a3a3a3;
   /* Code colours, the way a code editor colours Python (the classes come from tools/build.py). */
   --code-keyword: #af00db;
   --code-function: #795e26;

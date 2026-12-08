@@ -30,7 +30,7 @@
     [
      3,
      "sec-2-1",
-     "The heterodyne: comparing the station with a rhythm of its own"
+     "The mixer and the heterodyne: slowing the station down"
     ],
     [
      3,
@@ -45,11 +45,16 @@
     [
      3,
      "sec-2-4",
-     "The whole chain"
+     "Analog and digital: what sits where, and why"
     ],
     [
      3,
      "sec-2-5",
+     "The whole chain"
+    ],
+    [
+     3,
+     "sec-2-6",
      "Glossary: the terms from this lesson"
     ]
    ]
@@ -71,12 +76,17 @@
     [
      2,
      "sec-3",
-     "3. Inside one radio: NCO, mixer and sum"
+     "3. Inside the FFT: one sum per frequency"
     ],
     [
      2,
      "sec-4",
      "4. Why it's called “fast”"
+    ],
+    [
+     2,
+     "sec-5",
+     "5. Under the hood: the code"
     ]
    ]
   ],
@@ -140,7 +150,7 @@
     [
      3,
      "sec-2-1",
-     "Гетеродин: порівняти станцію зі своїм тактом"
+     "Змішувач і гетеродин: сповільнити станцію"
     ],
     [
      3,
@@ -155,11 +165,16 @@
     [
      3,
      "sec-2-4",
-     "Увесь ланцюжок"
+     "Аналоговий і цифровий: що де стоїть і чому"
     ],
     [
      3,
      "sec-2-5",
+     "Увесь ланцюжок"
+    ],
+    [
+     3,
+     "sec-2-6",
      "Словник: терміни з цього уроку"
     ]
    ]
@@ -181,12 +196,17 @@
     [
      2,
      "sec-3",
-     "3. Усередині одного приймача: NCO, змішувач і сума"
+     "3. Усередині FFT: одна сума на кожну частоту"
     ],
     [
      2,
      "sec-4",
      "4. Чому воно «швидке»"
+    ],
+    [
+     2,
+     "sec-5",
+     "5. Під капотом: код"
     ]
    ]
   ],

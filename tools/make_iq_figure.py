@@ -11,14 +11,14 @@ import pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 T = {
     "en": dict(
-        top="station on 100.5 MHz: output of mixer I", bottom="no station: output of mixer I", us="µs",
-        aria="The output of one mixer over 2 microseconds. With a station on 100.5 MHz it goes +2.8, 0, −2.8, 0, +2.8. With no station it stays at 0. At 0.5 and 1.5 microseconds both read 0.",
-        cap="The output of mixer I alone, with the heterodyne on 100.0 MHz. With a station on 100.5 MHz it goes +2.8, 0, −2.8, 0, +2.8 every 2 µs. With no station it stays at 0. At 0.5 µs and 1.5 µs (shaded) both read 0. The station has not gone weaker: it is just a quarter swing ahead of or behind the heterodyne. One number cannot tell these cases apart.",
+        top="station on 100.5 MHz: the sums", bottom="no station: the sums", us="µs",
+        aria="The sums of one mixer over 2 microseconds. With a station on 100.5 MHz they go +40, 0, −40, 0, +40 microvolts. With no station they stay at 0. At 0.5 and 1.5 microseconds both are 0.",
+        cap="The sums of one mixer, 8 moments each, in microvolts. At 0.5 µs and 1.5 µs (shaded) they are 0 in both cases. One number does not tell whether there is a station.",
     ),
     "uk": dict(
-        top="станція на 100.5 МГц: вихід змішувача I", bottom="станції немає: вихід змішувача I", us="мкс",
-        aria="Вихід одного змішувача протягом 2 мікросекунд. Зі станцією на 100.5 МГц він іде +2.8, 0, −2.8, 0, +2.8. Без станції він стоїть на 0. На 0.5 і 1.5 мікросекунди обидва показують 0.",
-        cap="Вихід самого змішувача I, гетеродин на 100.0 МГц. Зі станцією на 100.5 МГц він іде +2.8, 0, −2.8, 0, +2.8 кожні 2 мкс. Без станції він стоїть на 0. На 0.5 мкс і 1.5 мкс (затінено) обидва показують 0. Станція при цьому не ослабла: вона лише на чверть коливання попереду або позаду гетеродина. З одного числа ці випадки не розрізнити.",
+        top="станція на 100.5 МГц: суми", bottom="станції немає: суми", us="мкс",
+        aria="Суми одного змішувача протягом 2 мікросекунд. Зі станцією на 100.5 МГц вони йдуть +40, 0, −40, 0, +40 мікровольтів. Без станції вони весь час 0. На 0.5 і 1.5 мікросекунди 0 в обох випадках.",
+        cap="Суми одного змішувача, по 8 митей кожна, у мікровольтах. На 0.5 мкс і 1.5 мкс (затінено) вони дорівнюють 0 в обох випадках. З одного числа не видно, чи є станція.",
     ),
 }
 
@@ -29,7 +29,7 @@ TIMES = [0, 0.5, 1, 1.5, 2]
 
 
 def label(v):
-    return "0" if abs(v) < 0.05 else ("+" if v > 0 else "−") + f"{abs(v):.1f}"
+    return "0" if abs(v) < 0.05 else ("+" if v > 0 else "−") + f"{abs(v):g}"
 
 
 def figure(t):
@@ -41,7 +41,7 @@ def figure(t):
     pts = " ".join(f"L{X(2 * i / 200):.1f},{TOP_Y - AMP * math.cos(math.pi * 2 * i / 200):.1f}" for i in range(201))
     o.append(f'<path d="M{pts[1:]}" fill="none" stroke="var(--text-accent)" stroke-width="2.5"/>')
     for tt in TIMES:
-        v = 2.8 * math.cos(math.pi * tt)
+        v = round(40 * math.cos(math.pi * tt))
         y = TOP_Y - AMP * math.cos(math.pi * tt)
         zero = abs(v) < 0.05
         col = "var(--text-warning)" if zero else "var(--text-accent)"

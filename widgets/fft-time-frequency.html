@@ -60,7 +60,7 @@ function fmtF(x){return x>=1e3?(+(x/1e3).toFixed(1))+' kHz':Math.round(x)+' Hz';
 function fmtT(s){const ms=s*1e3;return(ms<1?ms.toFixed(2):ms<5?ms.toFixed(1):Math.round(ms))+' ms';}
 function setN(i){N=NS[i];M=N/ROW;win=new Float64Array(N);let s1=0,s2=0;for(let k=0;k<N;k++){const x=2*Math.PI*k/(N-1),w=0.35875-0.48829*Math.cos(x)+0.14128*Math.cos(2*x)-0.01168*Math.cos(3*x);win[k]=w;s1+=w;s2+=w*w;}
 sw=s1;sw2=s2;for(let k=0;k<N;k++)win[k]/=s1;sw2=s2/(s1*s1);fre=new Float64Array(N);fim=new Float64Array(N);rows=[];bre=[];bim=[];gen(N-K*ROW);
-nv.textContent=N;rd.textContent='Resolution '+fmtF(FS/N)+' · one snapshot '+fmtT(N/FS);}
+nv.textContent=N;rd.textContent='Resolution '+fmtF(FS/N)+' · one block '+fmtT(N/FS);}
 sl.addEventListener('input',()=>setN(+sl.value));
 const btns=[...document.querySelectorAll('#seg button')];
 function selD(v){drift=v;btns.forEach((b,j)=>{const on=j===v;b.setAttribute('aria-pressed',on);b.style.background=on?'var(--bg-accent)':'';b.style.borderColor=on?'var(--border-accent)':'';b.style.color=on?'var(--text-accent)':'';});}

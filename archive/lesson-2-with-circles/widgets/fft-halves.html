@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two sums, two bins: the even and the odd samples</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<script src="../assets/motion.js"></script>
+<style>
+  .seg { display: flex; gap: 6px; margin: 0 0 10px; }
+  .seg button { flex: 1; min-width: 0; padding: 6px 4px; line-height: 1.25; }
+  .seg button small { display: block; font-size: 13px; color: var(--text-secondary); }
+  .seg button[aria-pressed="true"] { background: var(--bg-accent); border-color: var(--border-accent); }
+  table.sums { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  table.sums th, table.sums td { padding: 5px 6px; border-bottom: 0.5px solid var(--border); text-align: left; }
+  table.sums th { font-weight: 400; color: var(--text-secondary); white-space: nowrap; }
+  table.sums tr.split th, table.sums tr.split td { border-top: 0.5px solid var(--border-strong); }
+  table.sums .big { font-weight: 500; }
+  table.sums th small { display: block; font-size: 13px; color: var(--text-muted); }
+  /* Room for the longer explanation, so the page below does not jump. */
+  #st { min-height: 96px; }
+  @media (min-width: 600px) { #st { min-height: 48px; } }
+</style>
+</head>
+<body class="widget">
+<h2 class="sr-only">Two sums, two bins: eight samples of one station, the NCOs of the bins at 100.6 and 99.4 MHz, the samples turned back by the NCO on 100.6 MHz, and the even and odd sums that give both bins</h2>
+<div class="seg" id="seg" role="group" aria-label="Which station">
+<button type="button" aria-pressed="true">station 100.6 MHz<small>above the heterodyne</small></button>
+<button type="button" aria-pressed="false">station 99.4 MHz<small>below the heterodyne</small></button>
+</div>
+<canvas id="cv" role="img" aria-label="Eight frames numbered 0 to 7, the even ones shaded: the station's dot, the dots of the NCOs on 100.6 MHz (filled) and 99.4 MHz (hollow), and the station turned back by the NCO on 100.6 MHz" style="width:100%;height:290px;display:block;border-radius:8px;background:var(--scope-bg)"></canvas>
+<table class="sums">
+<tbody>
+<tr><th scope="row">even</th><td id="ve"></td></tr>
+<tr><th scope="row">odd</th><td id="vo"></td></tr>
+<tr class="split"><th scope="row">bin 100.6 MHz<small>even + odd</small></th><td id="va"></td></tr>
+<tr><th scope="row">bin 99.4 MHz<small>even − odd</small></th><td id="vb"></td></tr>
+</tbody>
+</table>
+<div id="st" style="font-size:14px;color:var(--text-secondary);margin-top:8px"></div>
+<div style="font-size:13px;color:var(--text-muted);margin-top:4px">Simulation: 8 samples, 0.417 µs apart, from one station of strength 1. The heterodyne is on 100.0 MHz. The samples are numbered from 0, as in the code. Every turned sample points right or left, so each sum is a number: plus means right.</div>
+<script>
+(()=>{
+const T={rowS:['sample: the station on 100.6 MHz','sample: the station on 99.4 MHz'],
+ rowN:'NCO: 100.6 MHz filled, 99.4 MHz hollow',rowT:'turned back by the NCO on 100.6 MHz',shade:'shaded: the even samples',
+ st:['All 8 turned samples point right, so both sums are +4. Plus gives 8 for the bin at 100.6 MHz, minus gives 0 for the bin at 99.4 MHz.',
+  'Compared with the station on 100.6 MHz, only the odd samples flipped. The even sum stays +4, the odd sum becomes −4, and the 8 moves to the bin at 99.4 MHz.']};
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),st=document.getElementById('st');
+const segBtns=[...document.querySelectorAll('#seg button')],cell=id=>document.getElementById(id);
+const FF=getComputedStyle(document.body).fontFamily||'sans-serif',TAU=Math.PI*2,RAD=Math.PI/180,FR=8;
+const SIG=scope('signal'),PRB=scope('probe'),INK=scope('ink'),DIM=scope('dim'),GRID=scope('grid');
+// 100.6 MHz is 0.6 MHz above the heterodyne: 90° per sample anticlockwise. 99.4 MHz: 90° clockwise.
+const STEP=[90,-90];
+let sel=0,cw=0,H=290,S=36;
+const fmt=v=>(v>0?'+':v<0?'−':'')+Math.abs(v);
+function fit(){const w=Math.round(cv.clientWidth)||360,d=window.devicePixelRatio||1;cw=w;
+S=Math.min(52,(w-16-(FR-1)*6)/FR);H=Math.round(30+3*(S+34)+20);cv.style.height=H+'px';
+cv.width=Math.round(w*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw();}
+function dot(cx,cy,r,a,col,filled){const px=cx+r*Math.cos(a*RAD),py=cy-r*Math.sin(a*RAD);
+ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(px,py);ctx.stroke();ctx.lineWidth=1;
+ctx.beginPath();ctx.arc(px,py,filled?3.5:4.5,0,TAU);if(filled){ctx.fillStyle=col;ctx.fill();}else{ctx.fillStyle=scope('bg');ctx.fill();ctx.lineWidth=1.5;ctx.stroke();ctx.lineWidth=1;}}
+function draw(){if(!cw)return;const s=STEP[sel],x0=(cw-(FR*S+(FR-1)*6))/2,colX=k=>x0+k*(S+6);
+ctx.fillStyle=scope('bg');ctx.fillRect(0,0,cw,H);ctx.font='13px '+FF;
+// The even samples: shaded columns behind all three rows.
+ctx.fillStyle=GRID;for(let k=0;k<FR;k+=2){ctx.beginPath();ctx.roundRect(colX(k)-3,4,S+6,H-30,6);ctx.fill();}
+ctx.textAlign='center';for(let k=0;k<FR;k++){ctx.fillStyle=k%2?DIM:INK;ctx.fillText(String(k),colX(k)+S/2,20);}
+const rows=[[T.rowS[sel],SIG,(c,k)=>dot(c[0],c[1],c[2],s*k,SIG,true)],
+ [T.rowN,PRB,(c,k)=>{dot(c[0],c[1],c[2],-90*k,PRB,false);dot(c[0],c[1],c[2],90*k,PRB,true);}],
+ [T.rowT,INK,(c,k)=>dot(c[0],c[1],c[2],(s-90)*k,INK,true)]];
+rows.forEach(([label,col,paint],r)=>{const y=28+r*(S+34);
+ctx.textAlign='left';ctx.fillStyle=col;ctx.fillText(label,x0,y+14);
+for(let k=0;k<FR;k++){const cx=colX(k)+S/2,cy=y+22+S/2,rr=S/2-6;
+ctx.globalAlpha=0.35;ctx.strokeStyle=DIM;ctx.beginPath();ctx.arc(cx,cy,rr,0,TAU);ctx.stroke();ctx.globalAlpha=1;
+paint([cx,cy,rr],k);}});
+ctx.textAlign='left';ctx.fillStyle=DIM;ctx.fillText(T.shade,x0,H-8);}
+function update(){const s=STEP[sel],v=[...Array(FR)].map((_,k)=>Math.round(Math.cos((s-90)*k*RAD)));
+const E=v.filter((_,k)=>k%2===0),O=v.filter((_,k)=>k%2===1),e=E.reduce((a,b)=>a+b,0),o=O.reduce((a,b)=>a+b,0);
+segBtns.forEach((b,j)=>b.setAttribute('aria-pressed',j===sel));draw();
+cell('ve').textContent=E.map(fmt).join(' ')+' = '+fmt(e);
+cell('vo').textContent=O.map(fmt).join(' ')+' = '+fmt(o);
+const par=x=>x<0?'('+fmt(x)+')':String(x);
+cell('va').textContent=e+' + '+par(o)+' = '+(e+o);
+cell('vb').textContent=e+' − '+par(o)+' = '+(e-o);
+cell('va').className=e+o?'big':'';cell('vb').className=e-o?'big':'';
+st.textContent=T.st[sel];}
+segBtns.forEach((b,j)=>b.addEventListener('click',()=>{sel=j;update();}));
+new ResizeObserver(fit).observe(cv);update();
+})();
+</script>
+<script src="../assets/widget.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "RF tutorial: notebooks (uk)",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13",
+  "postCreateCommand": "pip install -r notebooks/requirements.txt",
+  "customizations": {
+    "codespaces": { "openFiles": ["notebooks/slow-fft.uk.ipynb", "notebooks/fast-fft.uk.ipynb"] },
+    "vscode": {
+      "extensions": ["ms-python.python", "ms-python.debugpy", "ms-toolsai.jupyter"],
+      "settings": { "python.defaultInterpreterPath": "/usr/local/bin/python", "notebook.lineNumbers": "on" }
+    }
+  }
+}

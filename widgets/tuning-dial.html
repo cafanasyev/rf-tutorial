@@ -21,7 +21,7 @@
 (()=>{
 const T={antenna:'antenna: all stations added together',tuned:'radio tuned to ',mhz:' MHz',level:'level',
  dots:'spectrum: one dot per dial position',fftOn:'spectrum: dial dots and the FFT line',on:'🔊 Sound',off:'🔊 Sound',
- clear:'a station, heard clearly.',near:'a station is close: it comes through the hiss.',none:'only hiss, the products cancel out.',
+ clear:'a station, heard clearly.',near:'a station is close: it comes through the hiss.',none:'only hiss, no station here.',
  cover:p=>' Dial positions tried: '+p+'% of the band.',fft:' The whole band is covered; the FFT line drew the same shape from the same samples in one go.'};
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),dial=document.getElementById('dial'),sb=document.getElementById('snd'),st=document.getElementById('st');
 const FF=getComputedStyle(document.body).fontFamily||'sans-serif',TAU=Math.PI*2,H=340,FS=4e6,N=512,F0=99.5e6,SPAN=2e6,STEPS=200;

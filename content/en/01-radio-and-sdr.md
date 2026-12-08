@@ -2,7 +2,7 @@
 title: 1. How radio and an SDR work
 lede: How a radio wave carries sound, and what the hardware inside an SDR does with it: crystal, heterodyne, mixer and ADC.
 short: 1. How radio and an SDR work
-card: How a radio wave carries sound, and what the hardware inside an SDR does with it: crystal, heterodyne, mixer, ADC. Six simulators.
+card: How a radio wave carries sound, and what the hardware inside an SDR does with it: crystal, heterodyne, mixer, ADC. Seven simulators.
 ---
 
 An SDR (software-defined radio) is a radio receiver that hands raw samples to a computer, where software does the rest. This lesson covers everything before the software: how a signal travels through the air, and how the SDR's hardware turns it into numbers.
@@ -17,15 +17,35 @@ A receiving antenna is just a piece of metal. A passing wave pushes the electron
 
 A plain, even carrier carries nothing. It only tells a receiver that a transmitter is there. To send sound, the transmitter changes the wave in step with the sound. This is called modulation.
 
-- **AM (amplitude modulation)** changes the strength of the wave: louder sound, stronger wave. Airband radio, which pilots use on 118–137 MHz, works this way.
-- **FM (frequency modulation)** changes its rhythm. On a station at 100.5 MHz, a loud 1 kHz note rocks the frequency between 100.425 and 100.575 MHz, a thousand times per second.
+- **AM (amplitude modulation)** changes the strength of the wave, its amplitude: how far the voltage swings up and down from zero. Airband radio, which pilots use on 118–137 MHz, works this way.
+- **FM (frequency modulation)** changes the rhythm of the wave, its frequency: how many times per second the voltage swings. Music stations on 88–108 MHz, the ones a car radio plays, work this way.
 - **Digital signals**, such as Wi-Fi, jump between a few clear states. Each state stands for a few bits.
 
-The simulator below puts a sound into a wave both ways.
+Sound is a swinging of the air, so it has a frequency too. On a 1 kHz note the air swings 1,000 times per second. On a higher note, 2 kHz, it swings 2,000 times. This is the frequency of the sound, not of the radio wave. The radio waves in the examples below swing more than 100 million times per second.
 
-{{widget modulation | Simulator: modulation}}
+Here is AM in numbers, for the antenna voltage from an airband transmitter on 120 MHz. The voltage is in microvolts, millionths of a volt:
 
-What to look for. In silence the wave is even. With AM it swells and shrinks with the sound. With FM its height stays the same, but the swings crowd together and spread apart. A higher note does that more often.
+- **Silence.** Every swing is the same: +5, −5, +5, −5. The amplitude is 5 all the time.
+- **A quiet 1 kHz note.** The amplitude slowly goes from 5 up to 6, down to 4 and back to 5, a thousand times per second. The highest swings are +6, −6, the lowest +4, −4.
+- **A loud 1 kHz note.** Also a thousand times per second, but the change is bigger: the amplitude goes from 5 up to 9, down to 1 and back to 5. The highest swings are +9, −9, the lowest +1, −1.
+
+The simulator below draws this voltage. The first two sliders change the loudness and the pitch of the sound, the third picks the moment the amplitude is shown for.
+
+{{widget modulation-am | Simulator: AM}}
+
+What to look for. The amplitude repeats the sound: the wave swells and shrinks with it. A louder sound changes the amplitude more, a higher one changes it more often. The frequency of the radio wave does not change: the voltage swings 120 million times per second all the time.
+
+And here is FM in numbers, for the antenna voltage from a music station on 100.5 MHz:
+
+- **Silence.** The voltage swings +5, −5, +5, −5 microvolts, 100.5 million times per second. The frequency is 100.5 MHz all the time.
+- **A quiet 1 kHz note.** The swings are still +5, −5, but their frequency goes from 100.5 up to 100.515 MHz, down to 100.485 MHz and back to 100.5, a thousand times per second.
+- **A loud 1 kHz note.** Also a thousand times per second, but the change is bigger: the frequency goes from 100.5 up to 100.575 MHz, down to 100.425 MHz and back to 100.5. The swings are still +5, −5.
+
+The simulator below draws this voltage. The sliders are the same, but for the chosen moment it shows the frequency of the radio wave.
+
+{{widget modulation-fm | Simulator: FM}}
+
+What to look for. Now the frequency of the radio wave repeats the sound: the swings crowd together and spread apart. A louder sound changes the frequency more, a higher one changes it more often. The amplitude does not change: every swing reaches +5 and −5.
 
 So receiving is two separate jobs:
 
@@ -50,87 +70,61 @@ The part that makes the numbers is the ADC (analog-to-digital converter). It mea
 
 The tuned circuit from section 1 doesn’t help here. It lets one station through, but the station stays at 100.5 MHz, still far too fast for the ADC. And it lets through only one station, while an SDR needs a whole slice of the air at once.
 
-### The heterodyne: comparing the station with a rhythm of its own
+### The mixer and the heterodyne: slowing the station down
 
-So the SDR first slows the signal down. For that it has the heterodyne, also called the local oscillator: a wave the receiver generates itself, at the frequency it is tuned to. Here lies the difference from the tuned circuit: the tuned circuit makes no wave of its own, it only answers the stations.
+So the SDR first slows the signal down. The mixer does this. It is analog: it works with the voltage itself, before the ADC, and does not turn it into numbers. That is why it keeps up with 100 million swings per second. The mixer compares two waves, for example 100.5 and 100.0 MHz. Its output holds a slow wave and fast ones together. The frequency of the slow one is the difference of the two frequencies: 100.5 − 100.0 = 0.5 MHz. The fast waves are removed by another part, the filter.
 
-The SDR hardware thus has two signals. The first comes from the antenna: the station. The second the receiver makes itself: the heterodyne. The mixer compares them and puts out how they differ. The heterodyne carries no information of its own. It is an even, unchanging rhythm, like a ruler the station is held against. Everything in the output, the loudness, the music, the bits, comes from the station alone. Tuning an SDR means setting the heterodyne’s frequency close to the signal of interest. To listen to the station on 100.5 MHz, the heterodyne is set near 100.5 MHz. To search for an unknown signal, the heterodyne’s frequency is changed step by step across the band, and each step shows a different slice of the air.
+The first wave is the station. The second one the receiver generates itself, at the frequency it is tuned to. It is called the heterodyne, or the local oscillator. Here lies the difference from the tuned circuit: the tuned circuit makes no wave of its own, it only answers the stations.
+
+The heterodyne carries no information of its own. It is an even, unchanging rhythm. Everything in the output, the loudness, the music, the bits, comes from the station alone. Tuning an SDR means setting the heterodyne’s frequency close to the signal of interest. To listen to the station on 100.5 MHz, the heterodyne is set near 100.5 MHz. To search for an unknown signal, the heterodyne’s frequency is changed step by step across the band, and each step shows a different slice of the air.
 
 {{figure board-photo}}
 
-Take a radio station on 100.5 MHz and the heterodyne at 100.0 MHz. The two waves are almost in step, but every microsecond the station gets half a swing ahead. So they go in step, then opposite, then in step again: a full cycle every 2 microseconds, 500 thousand times per second. That is 0.5 MHz.
+A wave measured too rarely looks slower than it is, and the SDR uses this. A clock shows how. Its minute hand goes round once an hour. In photos taken once an hour, the hand is always in the same place: it seems to stand still. In photos taken once every 61 minutes, the hand is one minute further each time. It seems to move, but very slowly: it needs 60 photos to go round once.
 
-{{figure beat}}
+In an SDR the station is the hand of the clock, and the heterodyne sets the rhythm of the photos. The mixer is a very fast switch on the wire from the antenna. During the first half of every swing of the heterodyne the switch passes the voltage as it is: +5 microvolts stay +5. During the second half it flips the voltage: plus becomes minus, and minus becomes plus.
 
-To turn this rhythm into a signal, the SDR uses a mixer. At every moment the wire from the antenna carries one number: a voltage, such as +0.8 or −0.3 volts. The heterodyne at that same moment is also one number. The mixer multiplies the two, again and again, and the products form a new wave.
+The flip is needed because the station swings too, in almost the same rhythm. When the station is in step with the heterodyne, it is above zero in the first half of the swing and below zero in the second. Measured at four moments of one swing, it gives +5, +5, −5, −5. Added up, they make 0. With the flip both −5 become +5, and the four make +20.
 
-A real mixer is simpler still. The heterodyne only gives commands. For half of each swing it says “pass”: the station's voltage goes through as it is, times +1. For the other half it says “flip”: plus becomes minus and minus becomes plus, times −1. The mixer is a switch that does this 200 million times a second.
+The next part, the filter, does the adding. The mixer itself adds nothing: it only passes and flips. The simplest filter is a capacitor, like the one in the tuned circuit. It stores charge: pluses charge it, and minuses discharge it.
 
-An example with four moments: two while the heterodyne says “pass”, two while it says “flip”. In each half, one moment is early and one is late.
+A capacitor is like a bucket of water. If a cup is poured in and scooped out again in quick turns, the level hardly changes. If water is only poured in for a long time, and then only scooped out for a long time, the level clearly rises and falls. Waves behave the same way. The output of the mixer holds, for example, a fast wave of 200.5 MHz, the sum of the frequencies of the station and the heterodyne. Its plus lasts only 2.5 nanoseconds, and the minus follows at once. The capacitor has no time to charge or discharge, and the fast wave disappears. In the slow wave of 0.5 MHz a plus lasts a whole microsecond, 400 times longer. In that time the capacitor does charge, so its voltage follows the slow wave. This is what the ADC gets.
 
-- **In step.** The station: +0.7, +0.7, −0.7, −0.7. The commands: pass, pass, flip, flip. The output: +0.7, +0.7, +0.7, +0.7. Every minus was flipped into a plus. The sum is +2.8: a big plus.
-- **Opposite**, 1 µs later, when the station has run half a swing ahead. The station: −0.7, −0.7, +0.7, +0.7. The same commands. The output: −0.7, −0.7, −0.7, −0.7. The sum is −2.8: a big minus.
-- **A quarter swing apart**, 0.5 µs after the start. Now the station crosses zero in the middle of each half, so inside one half it has both signs. The station: +0.7, −0.7, −0.7, +0.7. The same commands. The output: +0.7, −0.7, +0.7, −0.7. The sum is 0.
+Take a station on 100.5 MHz and the heterodyne on 100.0 MHz. The station is a little faster: while the heterodyne makes one swing, the station makes one full swing and 0.005 of the next. After 0.5 microseconds it is a quarter of a swing ahead. The four moments then give +5, −5, −5, +5, the mixer turns them into +5, −5, +5, −5, and the sum is 0. After 1 microsecond the station is half a swing ahead. The four moments give −5, −5, +5, +5, the mixer turns them into four −5, and the sum is −20. After 2 microseconds the station is a whole swing ahead, in step again, and everything repeats. So the sum itself draws a slow wave: plus, zero, minus, zero. One swing of it takes 2 microseconds, which is 500 thousand swings per second. That is 0.5 MHz, exactly the difference between 100.5 and 100.0.
 
-So the average of the output slowly walks: plus, zero, minus, zero, plus, once every 2 µs. That walk is the slow 0.5 MHz wave. A filter takes this average and removes the fast jitter, and the ADC records the slow wave. 2.4 million samples per second follow it easily.
-
-The simulator below does the same arithmetic one moment at a time, over two swings of the heterodyne. The buttons on top set how far the station has run ahead: 0 µs (in step), 0.5 µs (a quarter swing) or 1 µs (opposite). The slider under the table adds the moments one by one.
+In the simulator below the buttons set how far the station has run ahead. The slider goes through 8 moments, two swings of the heterodyne. Each moment adds a row to the table. The “output” column is the work of the mixer, the “sum” column is the work of the filter.
 
 {{widget mixer-steps | Simulator: the mixer, one moment at a time}}
 
-What to look for. In step, every output is +0.7 and the running sum climbs to +5.6. A quarter swing apart, the outputs alternate, and the sum keeps falling back to zero. Opposite, every output is −0.7, and the sum sinks to −5.6. Plus, zero, minus: three points of the slow 0.5 MHz wave.
+What to look for. In step, every output is +5, and the sum grows to +40. A quarter of a swing ahead, pluses and minuses take turns, and the sum keeps coming back to 0. Half a swing ahead, every output is −5, and the sum falls to −40. These are three points of the slow wave: plus, zero, minus. The ADC follows this wave easily: 2.4 million samples per second are almost 5 samples per swing.
 
-A quarter swing apart, the sum stays near zero because the station changes sign right in the middle of each half of the heterodyne’s swing. The first two moments both fall under “pass”. In step, the station is +0.7 and +0.7, and the sum grows by 1.4. A quarter swing apart, it is +0.7 and then −0.7, and the two cancel. The next two moments fall under “flip”. In step, −0.7 and −0.7 become +0.7 and +0.7. A quarter swing apart, −0.7 and +0.7 become +0.7 and −0.7, and cancel again.
+The wire from the antenna carries the voltages of all stations at once, so all of them are slowed down together. A station on 100.7 MHz gives a slow wave of 0.7 MHz, a station on 101.0 MHz one of 1.0 MHz. So the ADC gets not one station but a whole slice of the air. This slice is called the window.
 
-In step, the station keeps one sign through each whole half, and that sign matches the command: plus under “pass”, minus under “flip”. Every moment adds a plus. Opposite, the match is reversed, and every moment adds a minus. A quarter swing apart, every half holds one plus and one minus, and adds nothing.
+The sound is not lost, in AM or in FM. If the station gets twice as strong, the slow wave gets twice as high. If a loud note raises the station's frequency from 100.5 to 100.575 MHz, the slow wave speeds up from 0.5 to 0.575 MHz.
 
-A sum of zero does not mean the station is gone. It is the moment the slow 0.5 MHz wave crosses zero on its way from plus to minus; half a microsecond later the sum is a big minus. This is why an SDR has a second mixer, described below.
-
-Nothing about the station is lost. A louder station gives a taller slow wave. When the station shifts its frequency slightly to carry music, the slow wave changes speed by exactly the same amount.
-
-The simulator below shows this with real frequencies. The slider sets the heterodyne; the station stays at 100.5 MHz.
+In the next simulator the slider changes the frequency of the heterodyne. The station stays on 100.5 MHz. The picture covers many swings, so only one voltage per swing is marked: the one at the top of the heterodyne. It is called a snapshot here, like a photo of the clock. The snapshots draw the same slow wave as the sums.
 
 {{widget heterodyne | Simulator: heterodyne}}
 
-What to look for. The product looks like a fast wave riding on a slow one (dashed). The filter keeps only the slow one. At 100.0 MHz the slow wave is 0.5 MHz, and the ADC gets about 5 samples per swing. At 100.5 MHz the slow wave stands still: the station lands at the centre. More than 1.2 MHz away, the slow wave swings faster than 2.4 million samples per second can follow, and the station falls out of the window.
+What to look for. The closer the heterodyne is to the station, the slower the wave. At 100.5 MHz every snapshot catches the station at the same point, like the photos of the clock taken once an hour. The slow wave stands still, and the station lands at the centre of the window. More than 1.2 MHz away, the slow wave is too fast for 2.4 million samples per second, and the station falls out of the window.
 
 ### Two mixers: I and Q
 
-One mixer has a flaw: its zero says nothing. A station on 100.5 MHz gives a slow wave at the output: +2.8, 0, −2.8, 0, and again every 2 µs. At 0.5 µs and at 1.5 µs the output is zero. The station has not gone weaker or disappeared. Yet the output is just as zero when there is no station at all.
+One mixer has two flaws. The first: its zero says nothing. Twice in every swing of the slow wave the sum is 0, although the station has not gone anywhere. The same 0 comes out when there is no station at all.
 
 {{figure i-zero}}
 
-The zero comes when the station is a quarter swing ahead of the heterodyne. It comes just the same when the station is a quarter swing behind. Here are both cases on the four moments from the example above. The heterodyne’s commands are the same: pass, pass, flip, flip.
+The second flaw: the mixer can't tell whether the station is above the heterodyne or below it. A station on 100.5 MHz runs half a swing ahead every microsecond, and a station on 99.5 MHz falls behind by as much. A quarter of a swing ahead, the mixer puts out +5, −5, +5, −5. A quarter behind, it puts out −5, +5, −5, +5. The sum is 0 both times. Over the same 8 moments as above, both stations give the same sums: +40, 0, −40, 0 microvolts.
 
-- **A quarter ahead.** Station: +0.7, −0.7, −0.7, +0.7. Output: +0.7, −0.7, +0.7, −0.7. Sum 0.
-- **A quarter behind.** Station: −0.7, +0.7, +0.7, −0.7. Output: −0.7, +0.7, −0.7, +0.7. Sum 0.
+That is why an SDR has a second mixer. It passes and flips a quarter swing of the heterodyne earlier, and a filter of its own adds up its output. At the four moments of a swing the first mixer passes, passes, flips, flips. The second one passes, flips, flips, passes. When the sum of the first mixer is 0, the second one tells the stations apart. A quarter ahead, the station gives +5, −5, −5, +5. The second mixer flips exactly the two minuses, and its sum is a big plus. A quarter behind, the station gives −5, +5, +5, −5. The second mixer flips exactly the two pluses, and its sum is a big minus. The first mixer and its sum are called I (in-phase), the second mixer and its sum Q (quadrature, meaning shifted by a quarter swing).
 
-The mixer checks one thing: whether the station matches the heterodyne. A quarter ahead and a quarter behind match it equally badly. So two different positions give the same zero.
-
-That leads to the second flaw. A station on 100.5 MHz runs ahead and goes through the positions in this order: in step, a quarter ahead, opposite, a quarter behind. A station on 99.5 MHz falls behind and goes through them backwards: in step, a quarter behind, opposite, a quarter ahead. To the mixer, “ahead” and “behind” look the same. So both stations give the same wave +2.8, 0, −2.8, 0. The mixer cannot tell whether the station is above the heterodyne or below it.
-
-To tell “ahead” from “behind”, an SDR has a second mixer. It counts the same way, but its heterodyne runs a quarter swing ahead. At 100 MHz one swing lasts 10 nanoseconds, so its commands come 2.5 nanoseconds earlier. On the four moments they are: pass, flip, flip, pass. The first mixer is called I (in-phase). The second is called Q (quadrature, meaning shifted by a quarter swing).
-
-Here are the four positions of the station with both sums:
-
-- **In step.** Station: +0.7, +0.7, −0.7, −0.7. I = +2.8, Q = 0.
-- **A quarter ahead.** Station: +0.7, −0.7, −0.7, +0.7. I = 0, Q = +2.8.
-- **Opposite.** Station: −0.7, −0.7, +0.7, +0.7. I = −2.8, Q = 0.
-- **A quarter behind.** Station: −0.7, +0.7, +0.7, −0.7. I = 0, Q = −2.8.
-
-I mixes up the second and fourth positions. Q tells exactly those apart: plus means “ahead”, minus means “behind”. Together the pair (I, Q) tells all four positions apart. I says how well the station matches the heterodyne. Q says how well it matches the heterodyne shifted by a quarter, that is, whether it is ahead or behind.
-
-The pair is easy to draw as a dot: I goes to the right, Q goes up. The four positions become four dots on a circle. In step is on the right, a quarter ahead at the top, opposite on the left, a quarter behind at the bottom.
-
-The simulator below computes both mixers. The buttons at the top choose the station: 100.5 MHz or 99.5 MHz. The time slider moves the station against the heterodyne, half a swing per microsecond. The table shows the four moments and both sums, and below it the sums are drawn as a dot.
+The simulator below works like the simulator of one mixer: the same 8 moments and the same microvolts, but two mixers and two sums. The buttons choose where the station is: in step with the heterodyne, a quarter of a swing ahead or a quarter behind. The slider adds the moments one by one.
 
 {{widget iq-mixers | Simulator: two mixers}}
 
-What to look for. At 0.5 µs the I sum is zero, but the dot is not at the centre: it is at the top or the bottom, at the same distance from the centre. The distance from the centre is the station’s strength, and it never drops to zero. A station on 100.5 MHz moves the dot anticlockwise, one on 99.5 MHz moves it clockwise. The I row is the same for both; only the sign of Q differs.
+What to look for. A quarter ahead and a quarter behind, sum I ends at 0. Sum Q ends at +40 for the station that is ahead and at −40 for the one that is behind. Without a station both sums would be 0. So both flaws are gone: the pair (I, Q) shows that the station is there and on which side of the heterodyne it is.
 
-So both flaws are gone. A zero in I is no longer mistaken for silence: the station’s strength is the distance from the centre, √(I² + Q²). At 0.5 µs that is √(0² + 2.8²) = 2.8. The direction of the turn shows the side of the heterodyne. The speed of the turn is the distance from the heterodyne: half a million turns per second means 0.5 MHz.
-
-This also sets the width of the window. 2.4 million pairs per second cover 1.2 MHz on each side of the heterodyne, from 98.8 to 101.2 MHz. A single mixer at the same rate would fold the two sides together: 99.5 and 100.5 would land on the same line. That is why an SDR outputs pairs of numbers, the I/Q samples.
+This also sets the width of the window. Every swing needs at least two samples, so with 2.4 million samples per second the ADC can follow waves up to 1.2 MHz. The pair (I, Q) tells the two sides apart, so the window reaches 1.2 MHz above and below the heterodyne: from 98.8 to 101.2 MHz. That is why an SDR outputs not single numbers but pairs: I/Q samples.
 
 ### On the board: crystal, PLL and mixer
 
@@ -142,17 +136,28 @@ The board below is a simplified RTL-SDR, a cheap USB receiver built from a TV-tu
 - **Crystal.** A thin plate of quartz in a metal can about a centimetre long. Quartz has a useful property: squeezing it produces a voltage, and a voltage makes it bend. Cut to the right size, it rings like a tuning fork, 28.8 million times per second. The rhythm is very stable, but it can't be changed. The receiver has to tune anywhere from 24 to 1766 MHz, so the crystal can't be the heterodyne itself. It is the reference: the clock every other frequency is measured against.{{figure crystal-photo}}
 - **VCO (voltage-controlled oscillator).** An oscillator that can swing at any frequency: more voltage, faster swings. On its own it is imprecise and drifts.
 - **PLL (phase-locked loop).** It combines the two. It divides the VCO frequency by a number N and compares the result with the crystal. If the VCO runs fast, the PLL lowers the voltage; if it runs slow, the PLL raises it. This holds the VCO at exactly 28.8 MHz × N. For 102.0 MHz, N = 3.5417; a fractional N is normal and is called fractional-N. The VCO held this way is the heterodyne, the LO. So the crystal and the LO run at different frequencies, but the LO is tied to the crystal through N. Changing the frequency in SDR software just gives the PLL a new N. When an RTL-SDR prints “PLL not locked” in its log, the PLL failed to hold the VCO at the requested frequency.{{figure pll-waves}}
-- **Mixer.** The pass-or-flip switch described above, driven by the LO. Its output is the slow difference wave with fast jitter on top.
-- **Filter.** It removes the jitter and everything farther from the LO than the window reaches.
+- **Mixer.** The switch that passes and flips, driven by the LO. While the LO is above zero, it passes the voltage. While the LO is below zero, it flips it.
+- **Filter.** It smooths the output of the mixer and removes everything farther from the LO than the window reaches.
 - **ADC.** It sits in the second chip, the RTL2832U, and its clock comes from the same crystal. Its numbers leave over USB as I/Q pairs.
-
-One more real-world detail. The RTL-SDR shifts the signal in two steps. The R820T2 tuner shifts it not to zero but to about 3.6 MHz, a stop on the way called the IF (intermediate frequency). The RTL2832U makes the last step to zero digitally. The principle is the same, only split in two. So in an RTL-SDR the I and Q mixers are digital: they sit in the RTL2832U and multiply numbers, not voltages. Receivers that shift straight to zero are called zero-IF.
 
 Because one crystal drives both the LO and the ADC clock, its error spreads to everything. Crystal error is measured in ppm (parts per million). A cheap crystal is off by about 50 ppm: instead of 28.8 MHz it runs at 28.80144 MHz. The heterodyne inherits the error and sits at 100.005 MHz instead of 100.0, so every station shows 5 kHz away from its real frequency. At 446 MHz the same 50 ppm is 22 kHz, at 2.4 GHz it is 120 kHz. The error also changes while the device warms up, so lines on the waterfall drift. A TCXO (temperature-compensated crystal oscillator) keeps the error around 1 ppm.
 
+### Analog and digital: what sits where, and why
+
+Mixers and filters can be analog or digital. They do the same job, but analog ones work with voltage and digital ones with numbers. The border between them is the ADC: before it there is only voltage, after it only numbers.
+
+- **The analog mixer** sits before the ADC, in the R820T2 tuner. It is a switch for voltage. It can't be digital here: a station on 100.5 MHz is too fast for the ADC, so there are no numbers yet.
+- **The analog filter** comes right after it, also before the ADC. It removes the fast waves before they reach the ADC. After the ADC it would be too late: a fast wave measured too rarely looks slow, and in the numbers nothing tells it apart from a real station.
+- **The digital mixer** sits after the ADC, in the RTL2832U. It is no longer a switch but a multiplication: every number is multiplied by the value of a wave computed from a formula. Here the station is already slow enough, so there are numbers. In numbers it is easy to make two exactly equal mixers, I and Q, and to shift one of them by exactly a quarter swing. Two analog mixers always differ a little.
+- **The digital filter** comes after the digital mixer. Instead of a capacitor it adds up neighbouring numbers: fast pluses and minuses cancel out, and the slow wave stays.
+
+The RTL-SDR has both kinds, because it shifts the signal in two steps. The analog mixer shifts it not to zero but to about 3.6 MHz. This stop on the way is called the IF (intermediate frequency). The ADC inside the RTL2832U takes 28.8 million measurements per second, so it keeps up with 3.6 MHz. Then the digital I and Q mixers shift the signal to zero, and the digital filters keep the window. After them 2.4 million pairs per second are enough, and these go out over USB.
+
+Some receivers shift the signal straight to zero. They are called zero-IF. Their I and Q mixers are analog and sit before the ADC, as in the simulator of two mixers. The principle is the same in both cases.
+
 ### The whole chain
 
-Antenna, multiplication by the heterodyne, filter, ADC, then numbers to the computer. On the computer, software runs the FFT and draws the spectrum. The ADC numbers know nothing about 100 MHz: they describe distances from the heterodyne, such as +0.5 MHz. The software adds the tuning frequency back, so the ruler on the screen shows real megahertz.
+Antenna, mixer with the heterodyne, filter, ADC, then numbers to the computer. On the computer, software runs the FFT and draws the spectrum. The ADC numbers know nothing about 100 MHz: they describe distances from the heterodyne, such as +0.5 MHz. The software adds the tuning frequency back, so the ruler on the screen shows real megahertz.
 
 The simulator below follows an RTL-SDR on the FM broadcast band. The slider moves the heterodyne, and the yellow frame is the 2.4 MHz window it selects.
 
@@ -162,16 +167,16 @@ What to look for. The slider moves the frame across the band, and the bottom pic
 
 ### Glossary: the terms from this lesson
 
-- **LO (local oscillator)**: the heterodyne, the wave the mixer multiplies by.
+- **LO (local oscillator)**: the heterodyne, the wave that sets the rhythm of the mixer.
 - **Reference, TCXO**: the crystal every frequency comes from. A TCXO is a temperature-compensated one, accurate to about 1 ppm.
 - **PLL**: the loop that holds the VCO at crystal × N. “Locked” means it is holding.
 - **VCO**: the tunable oscillator inside the PLL.
-- **Mixer**: the switch that multiplies the signal by the LO and shifts it down.
+- **Mixer**: the switch that passes and flips the signal in the rhythm of the LO and so shifts it down.
 - **IF (intermediate frequency)**: where the signal sits between the mixer and the ADC. Zero-IF means it is shifted straight to 0.
 - **LNA (low-noise amplifier)**: the first amplifier after the antenna.
 - **Front-end**: everything between the antenna and the ADC: filters, LNA, mixer.
 - **Sample rate**: how many numbers per second the ADC delivers, in MS/s. It sets the window width.
-- **I/Q**: the pairs of numbers an SDR outputs, from two mixers, the second fed with the LO a quarter swing earlier. Together they make a dot: its distance from the centre is the station’s strength, the way it turns is the side of the LO.
+- **I/Q**: the pairs of numbers an SDR outputs, from two mixers. The second passes and flips a quarter swing of the LO earlier. Together the two numbers show how strong the station is and on which side of the LO it is.
 - **ppm (parts per million)**: crystal error. 1 ppm at 100 MHz is 100 Hz.
 - **DC spike**: a peak exactly at the LO frequency, the receiver's own leakage.
 

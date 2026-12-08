@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The sum as a chain of arrows</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<script src="../assets/motion.js"></script>
+<style>
+  .seg { display: flex; gap: 6px; margin: 0 0 10px; }
+  /* The bar along the bottom of each button has the colour of its chain on the screen.
+     Each button starts from the width of its label, so the long frequencies fit on a phone. */
+  .seg button { flex: 1 1 auto; padding: 6px 4px 8px; line-height: 1.25; white-space: nowrap; box-shadow: inset 0 -4px 0 var(--c); }
+  .seg button[aria-pressed="true"] { background: var(--bg-accent); border-color: var(--border-accent); }
+  .seg button[aria-pressed="false"] { opacity: 0.45; text-decoration: line-through; }
+  /* Room for the longest explanation, so the page below does not jump. */
+  #st { min-height: 96px; }
+  @media (min-width: 600px) { #st { min-height: 48px; } }
+</style>
+</head>
+<body class="widget">
+<h2 class="sr-only">The sum of one bin as a chain of arrows: the turned samples of each station laid head to tail, the chains of all stations one after another, and the spectrum made of the chain lengths for every NCO frequency</h2>
+<div class="seg" id="air" role="group" aria-label="On the air: each button switches a station or the noise on and off; its colour is the colour of its chain">
+<button type="button" aria-pressed="true" style="--c: var(--scope-st1)">100.5 MHz</button>
+<button type="button" aria-pressed="true" style="--c: var(--scope-st2)">100.7 MHz</button>
+<button type="button" aria-pressed="true" style="--c: var(--scope-st3)">99.6 MHz</button>
+<button type="button" aria-pressed="true" style="--c: var(--scope-noise)">noise</button>
+</div>
+<canvas id="cv" role="img" aria-label="Top: the turned samples of each station as a chain of arrows in the colour of its button, the chains laid one after another, and a wide arrow from the start to the end. Bottom: the spectrum, one bar per NCO frequency, each as tall as its chain is long; the marker shows the NCO" style="width:100%;height:360px;display:block;border-radius:8px;background:var(--scope-bg)"></canvas>
+<div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+<label for="ns" style="font-size:14px;color:var(--text-secondary);white-space:nowrap">NCO</label>
+<input id="ns" type="range" min="0" max="23" step="1" value="17" style="flex:1;min-width:0;height:36px">
+<span id="nv" style="font-size:14px;font-weight:500;min-width:80px;text-align:right">100.5 MHz</span>
+</div>
+<div id="st" style="font-size:14px;color:var(--text-secondary);margin-top:8px"></div>
+<div style="font-size:13px;color:var(--text-muted);margin-top:4px">Simulation: a block of 24 samples instead of 1024, so that every arrow stays visible; the NCO then moves in steps of 0.1 MHz. The heterodyne is on 100.0 MHz. Strengths: 1 for 100.5 MHz, 0.6 for 100.7 MHz, 0.4 for 99.6 MHz. The SDR outputs only whole samples; the simulator knows each station’s share, so it lays each station’s chain separately, in the order of the buttons. The end is the same as for the chain of the samples.</div>
+<script>
+(()=>{
+const T={mhz:' MHz',chain:'each station’s chain, one after another',start:'start',len:'length ',
+ spec:'spectrum: bar height = chain length',
+ on:(f,a,L,others)=>'NCO on '+f+', on a station of strength '+a+': its 24 arrows line up, 24 × '+a+' = '+(24*a).toFixed(1).replace(/\.0$/,'')+'.'+(others?' With the rest, the whole chain ends '+L+' from its start: the height of this bar.':' The chain ends '+L+' from its start: the height of this bar.'),
+ loops:(f,L,noise)=>'NCO on '+f+': no station switched on here. Every station’s chain comes back to its start'+(noise?'; only the noise moves the end, '+L+' from the start: a low bar.':', so the chain ends '+L+' from its start: no bar.'),
+ noise:(f,L)=>'NCO on '+f+': only the noise is switched on. Its arrows point in random directions, so its chain wanders and ends '+L+' from its start: a low bar.',
+ none:'Nothing is switched on, so every turned sample is zero and the chain is empty.'};
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),ns=document.getElementById('ns'),nv=document.getElementById('nv'),st=document.getElementById('st');
+const btns=[...document.querySelectorAll('#air button')];
+const FF=getComputedStyle(document.body).fontFamily||'sans-serif',TAU=Math.PI*2,RAD=Math.PI/180,N=24;
+const PRB=scope('probe'),INK=scope('ink'),DIM=scope('dim'),GRID=scope('grid');
+// The three stations and the noise, in the order of the buttons, with the colours of the buttons.
+// Every 0.1 MHz from the heterodyne (100.0 MHz) is 15° per sample at 2.4 million samples per second.
+const ST=[{f:100.5,a:1},{f:100.7,a:0.6},{f:99.6,a:0.4}],on=[true,true,true,true];
+const COL=[scope('st1'),scope('st2'),scope('st3'),scope('noise')];
+const deg=f=>Math.round((f-100)*150);
+// The noise is random but fixed, so the picture does not change between redraws.
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const gauss=()=>{let u=0;while(!u)u=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(TAU*rnd());};
+const NZ=Array.from({length:N},()=>[0.18*gauss(),0.18*gauss()]);
+// The NCO slider: 98.8 to 101.1 MHz in steps of 0.1 MHz.
+const ncoF=i=>Math.round(988+i)/10;
+// The share of sample n that comes from source j: one of the stations, or the noise (j = 3).
+function share(j,n){if(j===3)return NZ[n];const s=ST[j],a=deg(s.f)*n*RAD;return [s.a*Math.cos(a),s.a*Math.sin(a)];}
+// The shares of every switched-on source, turned back by the NCO on f and laid head to tail.
+// Each chain starts where the one before it ends, so the last end is where the chain of the samples ends.
+function chains(f,mask){const b=deg(f)*RAD,list=[];let I=0,Q=0;
+for(let j=0;j<4;j++){if(!mask[j])continue;const pts=[[I,Q]];
+for(let n=0;n<N;n++){const [i,q]=share(j,n),c=Math.cos(b*n),s=Math.sin(b*n);I+=i*c+q*s;Q+=q*c-i*s;pts.push([I,Q]);}
+list.push({j,pts});}
+return {list,end:[I,Q]};}
+// One scale for every NCO frequency and every set of buttons: the box that holds all of their chains.
+const BOX=(()=>{const b={x0:0,x1:0,y0:0,y1:0};
+for(let i=0;i<N;i++)for(let m=1;m<16;m++)chains(ncoF(i),[0,1,2,3].map(j=>(m>>j&1)===1)).list.forEach(c=>c.pts.forEach(([x,y])=>{
+b.x0=Math.min(b.x0,x);b.x1=Math.max(b.x1,x);b.y0=Math.min(b.y0,y);b.y1=Math.max(b.y1,y);}));
+return b;})();
+let cw=0,CH=232,H=360,u=10,X0=0,Y0=0;
+function fit(){const w=Math.round(cv.clientWidth)||360,d=window.devicePixelRatio||1,bw=BOX.x1-BOX.x0,bh=BOX.y1-BOX.y0;cw=w;
+u=Math.min(16,(w-24)/bw);X0=(w-bw*u)/2-BOX.x0*u;Y0=30+BOX.y1*u;CH=Math.round(30+bh*u+14);H=CH+128;cv.style.height=H+'px';
+cv.width=Math.round(w*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw();}
+// The sum: a wide arrow from the start to the end, an outline over a faint fill, so the chains stay visible through it.
+function sumArrow(x0,y0,x1,y1){const L=Math.hypot(x1-x0,y1-y0);if(L<2)return;
+const ux=(x1-x0)/L,uy=(y1-y0)/L,nx=-uy,ny=ux,w=4,h=Math.min(16,0.6*L),hw=Math.max(w,0.55*h),bx=x1-ux*h,by=y1-uy*h;
+ctx.beginPath();ctx.moveTo(x0+nx*w,y0+ny*w);ctx.lineTo(bx+nx*w,by+ny*w);ctx.lineTo(bx+nx*hw,by+ny*hw);ctx.lineTo(x1,y1);
+ctx.lineTo(bx-nx*hw,by-ny*hw);ctx.lineTo(bx-nx*w,by-ny*w);ctx.lineTo(x0-nx*w,y0-ny*w);ctx.closePath();
+ctx.fillStyle=PRB;ctx.globalAlpha=0.18;ctx.fill();ctx.globalAlpha=0.9;ctx.strokeStyle=PRB;ctx.lineWidth=1.3;ctx.lineJoin='round';ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=1;}
+function draw(){if(!cw)return;const i=+ns.value,f=ncoF(i),C=chains(f,on),L=Math.hypot(...C.end),P=([I,Q])=>[X0+I*u,Y0-Q*u];
+ctx.fillStyle=scope('bg');ctx.fillRect(0,0,cw,H);ctx.font='13px '+FF;
+ctx.textAlign='left';ctx.fillStyle=DIM;ctx.fillText(T.chain,10,18);
+ctx.save();ctx.beginPath();ctx.rect(0,24,cw,CH-24);ctx.clip();
+ctx.strokeStyle=GRID;ctx.beginPath();ctx.moveTo(0,Y0+.5);ctx.lineTo(cw,Y0+.5);ctx.stroke();
+// Each source's chain in the colour of its button, with a dot at every joint between two arrows of a station.
+C.list.forEach(({j,pts})=>{ctx.strokeStyle=COL[j];ctx.lineWidth=j<3?1.8:1.3;ctx.lineJoin='round';ctx.beginPath();
+pts.forEach((p,n)=>{const [a,b]=P(p);n?ctx.lineTo(a,b):ctx.moveTo(a,b);});ctx.stroke();ctx.lineWidth=1;
+if(j<3){const r=Math.min(1.8,0.2*ST[j].a*u);ctx.fillStyle=COL[j];pts.forEach(p=>{const [a,b]=P(p);ctx.beginPath();ctx.arc(a,b,r,0,TAU);ctx.fill();});}});
+const [ex,ey]=P(C.end);sumArrow(X0,Y0,ex,ey);
+ctx.fillStyle=DIM;ctx.beginPath();ctx.arc(X0,Y0,4,0,TAU);ctx.fill();
+ctx.textAlign='left';ctx.lineWidth=4;ctx.strokeStyle=scope('bg');ctx.strokeText(T.start,X0-10,Y0+22);ctx.fillText(T.start,X0-10,Y0+22);ctx.lineWidth=1;ctx.restore();
+// The length of the whole chain: the height of this bin's bar, above the NCO marker of the same colour.
+ctx.textAlign='right';ctx.fillStyle=PRB;ctx.fillText(T.len+L.toFixed(1),cw-10,CH-8);
+// The spectrum: the length of the whole chain for every NCO frequency, on a ruler from 98.8 to 101.2 MHz.
+// A bar on a switched-on station has the colour of that station; every other bar comes from the noise alone.
+const pad=14,top=CH+8,base=H-26,X=fr=>pad+(fr-98.8)/2.4*(cw-2*pad),bw=Math.max(3,(cw-2*pad)/N*0.55),k=(base-top-24)/26;
+ctx.strokeStyle=GRID;ctx.beginPath();ctx.moveTo(0,top+.5);ctx.lineTo(cw,top+.5);ctx.stroke();
+ctx.textAlign='left';ctx.fillStyle=DIM;ctx.fillText(T.spec,10,top+18);
+for(let j=0;j<N;j++){const fj=ncoF(j),h=Math.hypot(...chains(fj,on).end)*k,s=ST.findIndex((x,n)=>on[n]&&x.f===fj);
+ctx.globalAlpha=j===i?1:0.45;ctx.fillStyle=COL[s>=0?s:3];ctx.fillRect(X(fj)-bw/2,base-h,bw,h);}
+ctx.globalAlpha=1;ctx.strokeStyle=DIM;ctx.beginPath();ctx.moveTo(pad,base+.5);ctx.lineTo(cw-pad,base+.5);ctx.stroke();
+ctx.fillStyle=DIM;[99,100,101].forEach(m=>{const xm=X(m);ctx.fillRect(xm,base,1,5);ctx.textAlign='center';ctx.fillText(m+T.mhz,xm,base+19);});
+const xn=X(f);ctx.fillStyle=PRB;ctx.beginPath();ctx.moveTo(xn,base+2);ctx.lineTo(xn-6,base+11);ctx.lineTo(xn+6,base+11);ctx.closePath();ctx.fill();}
+function update(){const i=+ns.value,f=ncoF(i),F=f.toFixed(1)+T.mhz,L=Math.hypot(...chains(f,on).end).toFixed(1),j=ST.findIndex((s,n)=>on[n]&&s.f===f);
+btns.forEach((b,n)=>b.setAttribute('aria-pressed',on[n]));nv.textContent=F;draw();
+st.textContent=!on.some(Boolean)?T.none:j>=0?T.on(F,ST[j].a,L,on.some((v,n)=>v&&n!==j)):on.slice(0,3).some(Boolean)?T.loops(F,L,on[3]):T.noise(F,L);}
+btns.forEach((b,n)=>b.addEventListener('click',()=>{on[n]=!on[n];update();}));
+ns.addEventListener('input',update);
+new ResizeObserver(fit).observe(cv);update();
+})();
+</script>
+<script src="../assets/widget.js"></script>
+</body>
+</html>

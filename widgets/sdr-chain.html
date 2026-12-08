@@ -9,7 +9,7 @@
 </head>
 <body class="widget">
 <h2 class="sr-only" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0">The heterodyne picks a 2.4 MHz slice of the FM band and shifts it down for the ADC; the software adds the tuning frequency back for the screen</h2>
-<canvas id="cv" role="img" aria-label="Block diagram antenna, multiplier, filter, ADC, FFT driven by one crystal; the FM band with the selected window; the window as the ADC sees it and as the screen shows it" style="width:100%;height:392px;display:block;border-radius:8px;background:var(--scope-bg)"></canvas>
+<canvas id="cv" role="img" aria-label="Block diagram antenna, mixer, filter, ADC, FFT driven by one crystal; the FM band with the selected window; the window as the ADC sees it and as the screen shows it" style="width:100%;height:392px;display:block;border-radius:8px;background:var(--scope-bg)"></canvas>
 <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
 <label for="tune" style="font-size:14px;color:var(--text-secondary);white-space:nowrap">Tuning</label>
 <input id="tune" type="range" min="0" max="58" step="1" value="24" style="flex:1;min-width:0;height:36px">
@@ -40,12 +40,12 @@ function ticks(y,c,f0,f1,step,fmt,unit){const L=10,R=cw-10;ctx.strokeStyle='rgba
 const i0=Math.ceil(f0/step-1e-6),i1=Math.floor(f1/step+1e-6);let lim=cw+20;for(let i=i1;i>=i0;i--){const F=i*step,x=L+(F-f0)/(f1-f0)*(R-L),s=fmt(F+c)+(i===i1?' '+unit:''),w=ctx.measureText(s).width,lx=Math.min(R-w,Math.max(L,x-w/2));
 ctx.beginPath();ctx.moveTo(Math.round(x)+.5,y);ctx.lineTo(Math.round(x)+.5,y+5);ctx.stroke();if(lx+w<=lim-8){ctx.fillText(s,lx,y+17);lim=lx;}}ctx.font='13px '+FF;}
 function draw(){if(!cw)return;const L=10,R=cw-10,W=R-L,ln=loN(),la=loA();ctx.fillStyle=scope('bg');ctx.fillRect(0,0,cw,H);ctx.font='13px '+FF;
-// block diagram: antenna → × → filter → ADC → FFT, one crystal feeds × and ADC
-const g=8,bw=(W-4*g)/5,bx=i=>L+i*(bw+g),by=8,bh=26,names=['antenna','×','filter','ADC','FFT'];
-ctx.fillStyle='rgba(223,230,242,0.5)';ctx.strokeStyle='rgba(223,230,242,0.5)';for(let i=0;i<4;i++)arrow(bx(i)+bw+1,by+bh/2,bx(i+1)-1,by+bh/2);
-names.forEach((s,i)=>box(bx(i),by,bw,bh,s,i===1?PRB:null));
-const cy=52,cx0=bx(1)+bw/2,cx1=bx(3)+bw/2;ctx.strokeStyle=PRB;ctx.fillStyle=PRB;arrow(cx0,cy+10,cx0,by+bh+1);arrow(cx1,cy+10,cx1,by+bh+1);
-ctx.beginPath();ctx.moveTo(cx0,cy+10.5);ctx.lineTo(cx1,cy+10.5);ctx.stroke();box(bx(2)-g/2,cy,bw+g,20,'crystal',PRB);
+// block diagram: antenna → mixer → filter → ADC → FFT, one crystal feeds the mixer and the ADC. Every box is as wide as its label plus the same margin.
+const g=8,by=8,bh=26,names=['antenna','mixer','filter','ADC','FFT'],tw=names.map(s=>ctx.measureText(s).width),pad=(W-4*g-tw.reduce((a,b)=>a+b))/5,bw=i=>tw[i]+pad,bx=i=>tw.slice(0,i).reduce((x,w)=>x+w+pad+g,L);
+ctx.fillStyle='rgba(223,230,242,0.5)';ctx.strokeStyle='rgba(223,230,242,0.5)';for(let i=0;i<4;i++)arrow(bx(i)+bw(i)+1,by+bh/2,bx(i+1)-1,by+bh/2);
+names.forEach((s,i)=>box(bx(i),by,bw(i),bh,s,i===1?PRB:null));
+const cy=52,cx0=bx(1)+bw(1)/2,cx1=bx(3)+bw(3)/2;ctx.strokeStyle=PRB;ctx.fillStyle=PRB;arrow(cx0,cy+10,cx0,by+bh+1);arrow(cx1,cy+10,cx1,by+bh+1);
+ctx.beginPath();ctx.moveTo(cx0,cy+10.5);ctx.lineTo(cx1,cy+10.5);ctx.stroke();box(bx(2)-g/2,cy,bw(2)+g,20,'crystal',PRB);
 ctx.fillStyle=PRB;ctx.textAlign='left';ctx.font='13px '+FF;ctx.fillText((XT*la/ln/1e6).toFixed(4)+' MHz × '+(ln/XT).toFixed(4)+' = '+(la/1e6).toFixed(3)+' MHz heterodyne',L,92);ctx.font='13px '+FF;
 // the whole FM band at the antenna, with the window the heterodyne selects
 const ay=126,ah=56,fa=f=>L+(f-A0)/(A1-A0)*W;ctx.fillStyle=DIM;ctx.textAlign='left';ctx.fillText('antenna: everything in the FM band',L,ay-6);

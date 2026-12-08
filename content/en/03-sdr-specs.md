@@ -43,7 +43,7 @@ What to look for. At 20 MHz the wide signal is visible whole, but the walkie-tal
 Two NCOs with close frequencies show why. Take one at 100.500 MHz, one at 100.501 MHz, 1 kHz apart, and a station at exactly 100.500 MHz. Both NCOs start in step with the station. The second one slowly runs ahead, by a full swing every millisecond.
 
 - Over 0.1 ms it runs ahead by only a tenth of a swing. Both NCOs stay almost in step and both build a big sum. The two bins (bars) look the same.
-- Over 1 ms it runs ahead by a full swing: in step at the start and end, out of step in the middle. Its products cancel out, and only the 100.500 MHz bin stays tall.
+- Over 1 ms it runs ahead by a full swing: in step at the start and end, out of step in the middle. In its sum the samples cancel out, and only the 100.500 MHz bin stays tall.
 
 So separating signals 1 kHz apart takes about 1 ms of samples. This is physics, and no hardware gets around it:
 
@@ -101,7 +101,7 @@ At 8 bits there's no gain setting where the weak signal is visible and there are
 ### Set-and-forget settings
 
 - **Window:** Blackman-Harris. It gives a strong signal smaller “skirts” that would otherwise cover weak neighbors.
-- **Overlap:** 50–75%, so nothing falls through the gaps between snapshots.
+- **Overlap:** 50–75%, so nothing falls through the gaps between blocks.
 - **Averaging** pulls out weak steady signals but erases short bursts. Max-hold does the opposite: it remembers the bursts.
 - **Waterfall contrast:** the lower bound goes just below the noise floor.
 

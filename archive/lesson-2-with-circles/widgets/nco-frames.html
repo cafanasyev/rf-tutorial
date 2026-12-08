@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The NCO turns each sample back</title>
+<link rel="stylesheet" href="../assets/theme.css">
+<script src="../assets/motion.js"></script>
+<style>
+  .seg { display: flex; gap: 6px; margin: 0 0 10px; }
+  .seg button { flex: 1; min-width: 0; padding: 6px 4px; line-height: 1.25; }
+  .seg button[aria-pressed="true"] { background: var(--bg-accent); border-color: var(--border-accent); }
+  /* Room for the longest explanation, so the page below does not jump. */
+  #st { min-height: 96px; }
+  @media (min-width: 600px) { #st { min-height: 48px; } }
+</style>
+</head>
+<body class="widget">
+<h2 class="sr-only">The NCO turns each sample back: eight samples of one station drawn as dots on circles, the NCO's dot at the same moments, and each sample turned back by the NCO's angle</h2>
+<div class="seg" id="seg" role="group" aria-label="Which station">
+<button type="button" aria-pressed="true">100.5 MHz</button>
+<button type="button" aria-pressed="false">100.7 MHz</button>
+<button type="button" aria-pressed="false">99.6 MHz</button>
+</div>
+<canvas id="cv" role="img" aria-label="Three rows of eight frames: the station's dot at each sample, the NCO's dot at the same moments, and the station's dot turned back by the NCO's angle" style="width:100%;height:230px;display:block;border-radius:8px;background:var(--scope-bg)"></canvas>
+<div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+<label for="ns" style="font-size:14px;color:var(--text-secondary);white-space:nowrap">NCO</label>
+<input id="ns" type="range" min="0" max="23" step="1" value="12" style="flex:1;min-width:0;height:36px">
+<span id="nv" style="font-size:14px;font-weight:500;min-width:80px;text-align:right">100.0 MHz</span>
+</div>
+<div id="st" style="font-size:14px;color:var(--text-secondary);margin-top:8px"></div>
+<div style="font-size:13px;color:var(--text-muted);margin-top:4px">Simulation: the first 8 samples of a block, 0.417 µs apart. The heterodyne is on 100.0 MHz. Every 0.1 MHz of distance from the heterodyne adds 15° per sample; plus means anticlockwise, minus clockwise.</div>
+<script>
+(()=>{
+const T={mhz:' MHz',
+ rowS:f=>'sample: the station on '+f,rowN:f=>'NCO on '+f,rowT:'the sample turned back by the NCO',
+ station:(f,d)=>'Station '+f+': '+d+' per sample.',
+ nco0:f=>' NCO '+f+', the heterodyne frequency: 0°, so nothing is turned back. Move the NCO to the station.',
+ nco:(f,d)=>' NCO '+f+': '+d+'.',
+ still:' Turned back: 0°, the dot stands still in every frame.',
+ left:d=>' Turned back: '+d+' per sample.',
+ alias:(d,w)=>' Turned back: '+d+' per sample, which looks exactly like '+w+'.'};
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),ns=document.getElementById('ns'),nv=document.getElementById('nv'),st=document.getElementById('st');
+const segBtns=[...document.querySelectorAll('#seg button')];
+const FF=getComputedStyle(document.body).fontFamily||'sans-serif',TAU=Math.PI*2,RAD=Math.PI/180,FR=8;
+const SIG=scope('signal'),PRB=scope('probe'),INK=scope('ink'),DIM=scope('dim'),GRID=scope('grid');
+// The three stations of the lesson. At 2.4 million samples per second, every 0.1 MHz from the
+// heterodyne (100.0 MHz) is 15° per sample: anticlockwise above the heterodyne, clockwise below.
+const STATIONS=[{f:100.5,d:75},{f:100.7,d:105},{f:99.6,d:-60}];
+let sel=0,cw=0,H=230,S=36;
+// The NCO slider: 98.8 to 101.1 MHz in steps of 0.1 MHz; 100.0 MHz is step 12.
+const ncoF=()=>98.8+0.1*ns.value,ncoD=()=>(ns.value-12)*15;
+const F=v=>v.toFixed(1)+T.mhz;
+const wrap=d=>{let w=((d+180)%360+360)%360-180;return w===-180?180:w;};
+// Signed angles per sample: plus is anticlockwise, minus clockwise; half a turn has no direction.
+const desc=x=>Math.abs(x)===180?'180°':(x>0?'+':'−')+Math.abs(x)+'°';
+function fit(){const w=Math.round(cv.clientWidth)||360,d=window.devicePixelRatio||1;cw=w;
+S=Math.min(64,(w-16-(FR-1)*6)/FR);H=Math.round(26+3*(S+34));cv.style.height=H+'px';
+cv.width=Math.round(w*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw();}
+function row(y,label,col,angleAt){const x0=(cw-(FR*S+(FR-1)*6))/2;
+ctx.textAlign='left';ctx.fillStyle=col;ctx.fillText(label,x0,y+14);
+for(let k=0;k<FR;k++){const fx=x0+k*(S+6),cx=fx+S/2,cy=y+22+S/2,r=S/2-5,a=angleAt(k)*RAD,px=cx+r*Math.cos(a),py=cy-r*Math.sin(a);
+ctx.fillStyle=GRID;ctx.beginPath();ctx.roundRect(fx,y+22,S,S,5);ctx.fill();
+ctx.globalAlpha=0.35;ctx.strokeStyle=DIM;ctx.beginPath();ctx.arc(cx,cy,r,0,TAU);ctx.stroke();ctx.globalAlpha=1;
+ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(px,py);ctx.stroke();ctx.lineWidth=1;
+ctx.fillStyle=col;ctx.beginPath();ctx.arc(px,py,3.5,0,TAU);ctx.fill();}}
+function draw(){if(!cw)return;const s=STATIONS[sel].d,n=ncoD(),x0=(cw-(FR*S+(FR-1)*6))/2;
+ctx.fillStyle=scope('bg');ctx.fillRect(0,0,cw,H);ctx.font='13px '+FF;
+// Frame numbers: the order in which the samples arrive.
+ctx.textAlign='center';ctx.fillStyle=DIM;for(let k=0;k<FR;k++)ctx.fillText(String(k+1),x0+k*(S+6)+S/2,16);
+row(24,T.rowS(F(STATIONS[sel].f)),SIG,k=>s*k);
+row(24+(S+34),T.rowN(F(ncoF())),PRB,k=>n*k);
+row(24+2*(S+34),T.rowT,INK,k=>(s-n)*k);}
+function update(){const s=STATIONS[sel].d,n=ncoD(),d=s-n,w=wrap(d);
+segBtns.forEach((b,j)=>b.setAttribute('aria-pressed',j===sel));nv.textContent=F(ncoF());draw();
+st.textContent=T.station(F(STATIONS[sel].f),desc(s))+(n===0?T.nco0(F(ncoF())):T.nco(F(ncoF()),desc(n))+(w===0?T.still:Math.abs(d)>180?T.alias(desc(d),desc(w)):T.left(desc(w))));}
+segBtns.forEach((b,j)=>b.addEventListener('click',()=>{sel=j;update();}));
+ns.addEventListener('input',update);
+new ResizeObserver(fit).observe(cv);update();
+})();
+</script>
+<script src="../assets/widget.js"></script>
+</body>
+</html>

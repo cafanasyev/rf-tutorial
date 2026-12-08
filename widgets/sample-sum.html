@@ -41,7 +41,7 @@ const FF=getComputedStyle(document.body).fontFamily||'sans-serif',TAU=Math.PI*2,
 const SIG=scope('signal'),PRB=scope('probe'),GRID=scope('grid'),DIM=scope('dim');
 // Three FM stations around the heterodyne on 100.0 MHz. Phases are chosen so that moment 1
 // gives exactly the numbers in the lesson: +0.20, -0.09, +0.05 and noise -0.02, total +0.14.
-const SRC=[{mhz:'100.5',f:0.5e6,a:0.5,at1:0.20,col:'#8fd3ff'},{mhz:'100.7',f:0.7e6,a:0.25,at1:-0.09,col:'#c3a6ff'},{mhz:'99.6',f:-0.4e6,a:0.15,at1:0.05,col:'#5fd47a'}];
+const SRC=[{mhz:'100.5',f:0.5e6,a:0.5,at1:0.20,col:scope('st1')},{mhz:'100.7',f:0.7e6,a:0.25,at1:-0.09,col:scope('st2')},{mhz:'99.6',f:-0.4e6,a:0.15,at1:0.05,col:scope('st3')}];
 SRC.forEach(s=>{s.ph=Math.acos(s.at1/s.a)-TAU*s.f/FS;s.on=true;});
 // Noise: a fixed pseudo-random sequence, so the numbers are the same on every visit.
 let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
@@ -54,7 +54,7 @@ const fmt=v=>{const x=r2(v);return x===0?'0.00':(x>0?'+':'−')+Math.abs(x).toFi
 const us=n=>(n/FS*1e6).toFixed(2)+T.us;
 // Rows: one button per station plus noise (tap to switch off), then the total.
 const rows=[...SRC.map((s,i)=>({name:s.mhz+T.mhz,full:T.station+s.mhz+T.mhz,col:s.col,get:n=>part(s,n),btn:true,toggle:()=>{s.on=!s.on;return s.on;}})),
- {name:T.noise,full:T.noise,col:'#a3a3a3',get:n=>noiseOn?NOISE[n]:0,btn:true,toggle:()=>{noiseOn=!noiseOn;return noiseOn;}}];
+ {name:T.noise,full:T.noise,col:scope('noise'),get:n=>noiseOn?NOISE[n]:0,btn:true,toggle:()=>{noiseOn=!noiseOn;return noiseOn;}}];
 rows.forEach(r=>{const b=document.createElement('button');b.type='button';b.className='part';b.setAttribute('aria-pressed','true');
  b.innerHTML='<span class="name"></span><span class="track"><b></b><i></i></span><span class="val"></span>';b.querySelector('.name').textContent=r.name;
  b.addEventListener('click',()=>{b.setAttribute('aria-pressed',String(r.toggle()));update();});partsEl.appendChild(b);r.el=b;});
